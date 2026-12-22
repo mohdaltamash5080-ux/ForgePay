@@ -44,6 +44,17 @@ describe('access', () => {
     }
   });
 
+  it('asks an administrator to log in again after 12 hours', async () => {
+    const other = await t.createAdmin();
+    await other.get('/health').expect(200);
+    await t.db.session.updateMany({
+      where: { userId: other.userId },
+      data: { createdAt: new Date(Date.now() - 13 * 3_600_000) },
+    });
+    await other.get('/health').expect(401);
+    await other.agent.get('/api/internal/auth/me').expect(200); // elsewhere it still counts
+  });
+
   it('does not let an administrator act inside a business they do not belong to', async () => {
     const owner = await t.createOwner();
     await admin.agent.get(`/api/internal/merchants/${owner.merchantId}/payments`).expect(404);

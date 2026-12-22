@@ -99,10 +99,16 @@ export function getAuth(req: Request): AuthContext {
   return req.auth;
 }
 
+const ADMIN_LOGIN_LIFETIME = 12 * 3_600_000;
+
 /** Platform administrators only. Others see "not found", so admin routes stay hidden. */
 export const requireAdmin: RequestHandler = (req, _res, next) => {
   if (getAuth(req).user.platformRole !== 'ADMIN') {
     throw new ApiError('NOT_FOUND', 'There is nothing at this address.');
+  }
+  // They can see and stop every business, so an old, forgotten login is not enough.
+  if (Date.now() - getAuth(req).session.createdAt.getTime() > ADMIN_LOGIN_LIFETIME) {
+    throw new ApiError('UNAUTHENTICATED', 'Please log in again to use the admin pages.');
   }
   next();
 };

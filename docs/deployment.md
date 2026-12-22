@@ -13,16 +13,18 @@ This is a sandbox demo. It must not be presented as a service that takes real pa
 
 ## Settings
 
-| Setting           | Where  | Value                                                                  |
-| ----------------- | ------ | ---------------------------------------------------------------------- |
-| `API_ORIGIN`      | Vercel | The API's address. Read when the site is built                         |
-| `WEB_ORIGIN`      | Render | The website's exact address                                            |
-| `DATABASE_URL`    | Render | Neon's direct connection string, not the pooled one                    |
-| `APP_SECRET`      | Render | Generated. Changing it logs nobody out, but breaks open checkout links |
-| `SEED_PASSWORD`   | Render | Generated. The password for the demo accounts                          |
-| `ALLOW_DEMO_DATA` | Render | `true` only on a demo                                                  |
-| `RUN_WORKER`      | Render | `true` when there is no separate worker                                |
-| `SMTP_URL`        | Render | Optional. Opens sign-up once an email service exists                   |
+| Setting           | Where  | Value                                                                                          |
+| ----------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `API_ORIGIN`      | Vercel | The API's address. Read when the site is built                                                 |
+| `WEB_ORIGIN`      | Render | The website's exact address                                                                    |
+| `DATABASE_URL`    | Render | Neon's direct connection string, not the pooled one                                            |
+| `APP_SECRET`      | Render | Generated. Do not change it: open checkout links and stored webhook secrets would stop working |
+| `SEED_PASSWORD`   | Render | Generated. The password for the demo accounts                                                  |
+| `ADMIN_PASSWORD`  | Render | Generated. The administrator's own password. Never share it                                    |
+| `PROXY_SECRET`    | Both   | Optional. See [below](#visitor-addresses-and-rate-limits)                                      |
+| `ALLOW_DEMO_DATA` | Render | `true` only on a demo                                                                          |
+| `RUN_WORKER`      | Render | `true` when there is no separate worker                                                        |
+| `SMTP_URL`        | Render | Optional. Opens sign-up once an email service exists                                           |
 
 Render's free plan blocks the usual email ports (25, 465 and 587), so an email service must accept another port, such as 2525.
 
@@ -38,7 +40,13 @@ Render's free plan blocks the usual email ports (25, 465 and 587), so an email s
 
 A request passes through Vercel, Cloudflare and Render before it reaches the API, so `TRUST_PROXY_HOPS` is 4. This was measured on the live site. Measure it again if the hosting changes.
 
-Known gap: someone who calls the Render address directly can invent a visitor address and so avoid the per-address limits. The limit of 50 login attempts per hour for each account still applies. Closing the gap needs a shared secret between the website and the API, which is planned for Phase 8.
+Without a further step, someone who calls the Render address directly can invent a visitor address and so avoid the limits per visitor. The limit of 50 login attempts per hour for each account still applies. `PROXY_SECRET` closes this gap: the website sends it with every call, and the API believes the visitor's address only when it is there.
+
+1. Make a long random value, for example with `node -e "console.log(crypto.randomBytes(32).toString('hex'))"`.
+2. Add it as `PROXY_SECRET` to the Render service, and wait until it is live.
+3. Add the same value as `PROXY_SECRET` to the Vercel project, for Production, and deploy the website again. It is read when the site is built.
+
+Keep this order. Between the two steps the limits treat all visitors of the website as one person, which is harmless for a few minutes. The other way round, every call from the website would answer "not found". To undo it, remove it from Vercel first.
 
 ## Webhooks on the free plan
 

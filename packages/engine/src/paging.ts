@@ -8,7 +8,8 @@ type Row = { id: string; createdAt: Date };
 function decode(cursor: string): Row {
   const [time = '', id = ''] = Buffer.from(cursor, 'base64url').toString().split('|');
   const createdAt = new Date(time);
-  if (Number.isNaN(createdAt.getTime()) || !id) {
+  const year = createdAt.getUTCFullYear(); // NaN if the date is nonsense
+  if (!(year >= 1970 && year < 2100) || !/^\w{1,64}$/.test(id)) {
     throw new EngineError('VALIDATION_FAILED', 'That page cursor is not valid.');
   }
   return { createdAt, id };

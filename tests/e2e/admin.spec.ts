@@ -2,7 +2,9 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { checkPage, logIn } from './helpers.ts';
 
 const API = 'http://localhost:4000/api';
-const seeded = (page: Page, email: string) => logIn(page, email, process.env.SEED_PASSWORD);
+const { SEED_PASSWORD, ADMIN_PASSWORD } = process.env;
+const seeded = (page: Page, email: string) =>
+  logIn(page, email, email.startsWith('admin@') ? ADMIN_PASSWORD : SEED_PASSWORD);
 const open = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).click();
 
 /** Pays at Chai Kart through the public API, as its server and a customer would. */

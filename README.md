@@ -2,9 +2,28 @@
 
 A payment gateway simulator for developers. It is a portfolio project that runs on simulated money only.
 
-**Status: Phase 7 of 9 (admin pages and analytics) is complete.** Merchants can take, follow and refund simulated payments in the browser or through the API, hear about them through signed webhooks, and share payment links. A small SDK does this from JavaScript, and a separate demo store shows it all working. Platform administrators can suspend businesses, decide simulated disputes, review risk flags, read the audit log and check system health. See [PROJECT_STATUS.md](PROJECT_STATUS.md). There is a trial demo at https://forgepay.vercel.app.
+![The dashboard, with payment volume, success rate and recent transactions](docs/images/dashboard.png)
+
+Merchants take, follow and refund simulated payments in the browser or through an API, receive signed webhooks and share payment links. A small SDK does the same from JavaScript, and a separate demo store uses it. Platform administrators can suspend businesses, decide simulated disputes, review risk flags, read the audit log and check system health.
+
+**Try it:** https://forgepay.vercel.app. It runs on free hosting, so the first page can take a minute to wake up. Sign-up is closed there, because it has no email service.
+
+**Status:** phase 8 of 9 is complete. See [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ForgePay has no PCI DSS certification, RBI approval or production sign-off. Do not use it for real payments.
+
+## What to look at
+
+| Question                                         | Where                                                                                        |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| How do the parts fit together?                   | [docs/architecture.md](docs/architecture.md)                                                 |
+| What happens during a payment, and if it breaks? | [docs/payments.md](docs/payments.md)                                                         |
+| How is the data stored and protected?            | [docs/database.md](docs/database.md)                                                         |
+| What is secure, and what is not?                 | [docs/security.md](docs/security.md)                                                         |
+| How is it put online?                            | [docs/deployment.md](docs/deployment.md)                                                     |
+| What is missing, and what could come next?       | [PROJECT_STATUS.md](PROJECT_STATUS.md#known-limitations), [docs/roadmap.md](docs/roadmap.md) |
+
+It is built with TypeScript, Next.js, Express, PostgreSQL with Prisma, Redis with BullMQ, and Tailwind CSS.
 
 ## Run it on your computer
 
@@ -12,7 +31,7 @@ You need [Node.js](https://nodejs.org) 22.12 or newer, [pnpm](https://pnpm.io/in
 
 ```bash
 pnpm install         # download the libraries
-pnpm env:create      # create .env with random secrets, and print the demo password
+pnpm env:create      # create .env with random secrets, and print the passwords
 pnpm services:up     # start PostgreSQL, Redis and the Mailpit inbox in Docker
 pnpm db:generate     # generate the database client
 pnpm db:migrate      # create the tables
@@ -47,6 +66,8 @@ To stop, press Ctrl+C, then run `pnpm services:down`. Your data is kept.
 
 ### Buy something at the demo store
 
+![The demo store, with tea, a kettle and clay cups](docs/images/demo-store.png)
+
 Open http://localhost:3001, put tea in the basket and pay. The order page shows, line by line, what the shop and ForgePay told each other. Then log in to ForgePay as `owner@chaikart.test`, refund that payment, and watch the shop find out.
 
 The store is a separate application. It uses ForgePay only through the SDK, has its own tables, and reads only its own settings:
@@ -59,18 +80,18 @@ The store is a separate application. It uses ForgePay only through the SDK, has 
 
 ### Look after the platform
 
-Log in as `admin@forgepay.test`. The demo data includes an open dispute and two risk flags to decide. Suspend Book Bazaar, log in as `owner@bookbazaar.test` in a private window to see what that business sees, then bring it back. Everything you do appears in the audit log.
+Log in as `admin@forgepay.test`, with `ADMIN_PASSWORD` from `.env`. The demo data includes an open dispute and two risk flags to decide. Suspend Book Bazaar, log in as `owner@bookbazaar.test` in a private window to see what that business sees, then bring it back. Everything you do appears in the audit log.
 
 ### Demo accounts
 
-They all use the password printed by `pnpm env:create`, which is also `SEED_PASSWORD` in `.env`.
+`pnpm env:create` prints both passwords. They are also in `.env`. The administrator has a separate one, so that the demo password can be shared.
 
-| Email                   | Role                   |
-| ----------------------- | ---------------------- |
-| `admin@forgepay.test`   | Platform administrator |
-| `owner@chaikart.test`   | Owner of Chai Kart     |
-| `member@chaikart.test`  | Member of Chai Kart    |
-| `owner@bookbazaar.test` | Owner of Book Bazaar   |
+| Email                   | Role                   | Password         |
+| ----------------------- | ---------------------- | ---------------- |
+| `admin@forgepay.test`   | Platform administrator | `ADMIN_PASSWORD` |
+| `owner@chaikart.test`   | Owner of Chai Kart     | `SEED_PASSWORD`  |
+| `member@chaikart.test`  | Member of Chai Kart    | `SEED_PASSWORD`  |
+| `owner@bookbazaar.test` | Owner of Book Bazaar   | `SEED_PASSWORD`  |
 
 ## The public API
 
@@ -124,6 +145,8 @@ pnpm build
 pnpm test:e2e
 ```
 
+`pnpm test:e2e:others` repeats the main journeys in Firefox and WebKit, the engine of Safari. Install them first with `pnpm exec playwright install firefox webkit`.
+
 Tests create and drop their own databases, named `forgepay_test_*`. They never touch your development data.
 
 ## How the code is organised
@@ -147,6 +170,7 @@ tests/e2e             Browser tests
 
 ## Common problems
 
+- **The administrator's old password stopped working**, after an update: run `pnpm env:create` and `pnpm db:seed` again. The administrator now has a separate password.
 - **The demo store says settings are missing**, after an update: run `pnpm env:create` and `pnpm db:seed` again. They only add what is new.
 - **"Port is already allocated"**: another program is using 5432, 6379, 3000, 3001 or 4000. Stop it, or change the port in `docker-compose.yml` and `.env`.
 - **"Too many attempts"** while testing by hand: the rate limits are doing their job. Clear them with `docker compose exec redis redis-cli flushdb`.

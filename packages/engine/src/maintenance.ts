@@ -81,14 +81,46 @@ export async function sweep(engine: Engine): Promise<SweepResult> {
   return { payments, refunds, orders, sessions: sessions.count, failures };
 }
 
+const KEEP_WEBHOOKS_DAYS = 90;
+
+/** Old webhook history, a batch at a time so that nothing else has to wait long. */
+async function forgetOldWebhooks({ db }: Engine, now: Date): Promise<number> {
+  const before = new Date(now.getTime() - KEEP_WEBHOOKS_DAYS * 86_400_000);
+  let total = 0;
+  for (;;) {
+    const events = await db.webhookEvent.findMany({
+      where: {
+        createdAt: { lt: before },
+        dispatchedAt: { not: null },
+        deliveries: { none: { OR: [{ status: 'PENDING' }, { createdAt: { gte: before } }] } },
+      },
+      select: { id: true },
+      take: 500,
+    });
+    if (events.length === 0) return total;
+    const ids = events.map(({ id }) => id);
+    await db.$transaction([
+      db.webhookDelivery.deleteMany({ where: { eventId: { in: ids } } }),
+      db.webhookEvent.deleteMany({ where: { id: { in: ids } } }),
+    ]);
+    total += ids.length;
+  }
+}
+
 /** Deletes records that have served their purpose. */
-export async function cleanUp({ db, clock }: Engine) {
-  const now = clock();
+export async function cleanUp(engine: Engine) {
+  const { db } = engine;
+  const now = engine.clock();
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
   const [idempotency, sessions, tokens] = await db.$transaction([
     db.idempotencyRecord.deleteMany({ where: { expiresAt: { lte: now } } }),
     db.session.deleteMany({ where: { expiresAt: { lte: weekAgo } } }),
     db.verificationToken.deleteMany({ where: { expiresAt: { lte: weekAgo } } }),
   ]);
-  return { idempotency: idempotency.count, sessions: sessions.count, tokens: tokens.count };
+  return {
+    idempotency: idempotency.count,
+    sessions: sessions.count,
+    tokens: tokens.count,
+    webhookEvents: await forgetOldWebhooks(engine, now),
+  };
 }

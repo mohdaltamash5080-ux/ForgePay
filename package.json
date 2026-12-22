@@ -1,6 +1,6 @@
 {
   "name": "forgepay",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.28.0",
@@ -23,7 +23,8 @@
     "format:check": "prettier --check .",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test --concurrency=1",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project chromium",
+    "test:e2e:others": "playwright test --project firefox --project webkit",
     "audit:deps": "pnpm audit --audit-level high",
     "demo:checkout": "node scripts/demo-checkout.mjs",
     "hosted:build": "pnpm db:generate && pnpm --filter @forgepay/api build",

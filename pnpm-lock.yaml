@@ -105,6 +105,9 @@ importers:
       pino-http:
         specifier: 11.0.0
         version: 11.0.0
+      proxy-addr:
+        specifier: 2.0.8
+        version: 2.0.8
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -121,6 +124,9 @@ importers:
       '@types/express':
         specifier: 5.0.6
         version: 5.0.6
+      '@types/proxy-addr':
+        specifier: 2.0.3
+        version: 2.0.3
       '@types/supertest':
         specifier: 7.2.1
         version: 7.2.1
@@ -2608,6 +2614,9 @@ packages:
 
   '@types/pg@8.23.1':
     resolution: {integrity: sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A==}
+
+  '@types/proxy-addr@2.0.3':
+    resolution: {integrity: sha512-TgAHHO4tNG3HgLTUhB+hM4iwW6JUNeQHCLnF1DjaDA9c69PN+IasoFu2MYDhubFc+ZIw5c5t9DMtjvrD6R3Egg==}
 
   '@types/qs@6.15.1':
     resolution: {integrity: sha512-GZHUBZR9hckSUhrxmp1nG6NwdpM9fCunJwyThLW1X3AyHgd9IlHb6VANpQQqDr2o/qQp6McZ3y/IA2rVzKzSbw==}
@@ -6426,6 +6435,10 @@ snapshots:
       '@types/node': 22.20.8
       pg-protocol: 1.16.1
       pg-types: 2.2.0
+
+  '@types/proxy-addr@2.0.3':
+    dependencies:
+      '@types/node': 22.20.8
 
   '@types/qs@6.15.1': {}
 

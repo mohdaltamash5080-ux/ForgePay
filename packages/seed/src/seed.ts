@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { API_SCOPES } from '@forgepay/contracts';
-import { createDatabase, hashPassword, newId } from '@forgepay/db';
+import { createDatabase, hashPassword, newId, verifyPassword } from '@forgepay/db';
 import { createSecretBox } from '@forgepay/queue/secret-box';
 import { seedAdminExamples } from './admin.ts';
 import { seedPayments } from './payments.ts';
@@ -13,6 +13,7 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 const {
   DATABASE_URL,
   SEED_PASSWORD,
+  ADMIN_PASSWORD,
   DEMO_SECRET_KEY,
   DEMO_WEBHOOK_SECRET,
   STORE_URL,
@@ -39,22 +40,34 @@ const BOOKS: [string, number][] = [
   ['Picture book', 29_900],
 ];
 
-const db = createDatabase(DATABASE_URL);
-const passwordHash = await hashPassword(SEED_PASSWORD);
+if (ADMIN_PASSWORD && ADMIN_PASSWORD === SEED_PASSWORD) {
+  throw new Error('ADMIN_PASSWORD must differ from SEED_PASSWORD, which many people may know');
+}
 
-async function seedUser(email: string, name: string, platformRole: 'USER' | 'ADMIN' = 'USER') {
-  return db.user.upsert({
-    where: { email },
-    create: {
-      id: newId('user'),
-      email,
-      name,
-      platformRole,
-      passwordHash,
-      emailVerifiedAt: new Date(),
-    },
-    update: { passwordHash, platformRole },
+const db = createDatabase(DATABASE_URL);
+
+/** Creates the account, or gives it this password if it has another one. */
+async function seedUser(
+  email: string,
+  name: string,
+  password: string,
+  platformRole: 'USER' | 'ADMIN' = 'USER',
+) {
+  const existing = await db.user.findUnique({ where: { email } });
+  if (existing && (await verifyPassword(existing.passwordHash, password))) return existing;
+  const passwordHash = await hashPassword(password);
+  if (!existing) {
+    const emailVerifiedAt = new Date();
+    return db.user.create({
+      data: { id: newId('user'), email, name, platformRole, passwordHash, emailVerifiedAt },
+    });
+  }
+  // Whoever logged in with the old password is logged out.
+  await db.session.updateMany({
+    where: { userId: existing.id, revokedAt: null },
+    data: { revokedAt: new Date() },
   });
+  return db.user.update({ where: { id: existing.id }, data: { passwordHash } });
 }
 
 async function seedMerchant(
@@ -117,10 +130,17 @@ async function seedStoreWebhook(merchantId: string, storeUrl: string, secret: st
   });
 }
 
-await seedUser('admin@forgepay.test', 'Asha Admin', 'ADMIN');
-const owner = await seedUser('owner@chaikart.test', 'Omar Owner');
-const member = await seedUser('member@chaikart.test', 'Mira Member');
-const other = await seedUser('owner@bookbazaar.test', 'Bela Books');
+// The demo password may be shared with visitors, so it must never open the admin
+// pages. Without a password of its own, the administrator gets one nobody knows.
+await seedUser(
+  'admin@forgepay.test',
+  'Asha Admin',
+  ADMIN_PASSWORD || randomBytes(32).toString('base64url'),
+  'ADMIN',
+);
+const owner = await seedUser('owner@chaikart.test', 'Omar Owner', SEED_PASSWORD);
+const member = await seedUser('member@chaikart.test', 'Mira Member', SEED_PASSWORD);
+const other = await seedUser('owner@bookbazaar.test', 'Bela Books', SEED_PASSWORD);
 
 const storeOrigin = STORE_URL && new URL(STORE_URL).origin;
 const chaiKart = await seedMerchant(
@@ -143,11 +163,15 @@ const created =
 
 await seedAdminExamples(db, chaiKart.id);
 
-console.log(`Demo accounts ready. The password for all of them is SEED_PASSWORD in your .env file.
-  admin@forgepay.test     platform administrator
+console.log(`Demo accounts ready. Their password is SEED_PASSWORD in your .env file.
   owner@chaikart.test     owner of Chai Kart
   member@chaikart.test    member of Chai Kart
   owner@bookbazaar.test   owner of Book Bazaar
+${
+  ADMIN_PASSWORD
+    ? 'The administrator is admin@forgepay.test, with ADMIN_PASSWORD.'
+    : 'Set ADMIN_PASSWORD to use the administrator, admin@forgepay.test.'
+}
 Demo payments created: ${created}${created === 0 ? ' (they already exist)' : ' over the last 30 days'}
 ${DEMO_SECRET_KEY ? "Chai Kart's API key is DEMO_SECRET_KEY in your .env file." : 'No demo API key was set.'}`);
 await db.$disconnect();

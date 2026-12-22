@@ -17,7 +17,15 @@ const schema = z
     WEB_ORIGIN: z.url().transform((url) => new URL(url).origin),
     /** Signs CSRF and checkout tokens, and encrypts queued email. */
     APP_SECRET: z.string().min(32, 'APP_SECRET must have at least 32 characters'),
-    /** How many trusted proxies sit in front of the API (used to find the client IP). */
+    /**
+     * Proves that a request came through our website. The website puts it in the
+     * address, so set the same value there. Without it, both ways in look alike.
+     */
+    PROXY_SECRET: z
+      .string()
+      .regex(/^[\w-]{32,200}$/, 'Use at least 32 letters, digits, - or _')
+      .optional(),
+    /** How many trusted proxies a visitor of the website passes (to find their IP). */
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
     /** Lets webhooks reach this computer. Refused in production. */
     WEBHOOKS_ALLOW_PRIVATE: z.stringbool().default(false),

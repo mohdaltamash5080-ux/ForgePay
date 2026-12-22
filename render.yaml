@@ -36,6 +36,8 @@ services:
         generateValue: true
       - key: SEED_PASSWORD
         generateValue: true
+      - key: ADMIN_PASSWORD
+        generateValue: true
       - key: ALLOW_DEMO_DATA
         value: 'true'
       # Free plans have no background workers, so the API runs the jobs itself.

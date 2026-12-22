@@ -5,12 +5,19 @@ import { defineConfig, devices } from '@playwright/test';
 if (existsSync('.env')) process.loadEnvFile('.env');
 
 // Needs PostgreSQL, Redis and Mailpit running, and the database migrated and seeded.
+const JOURNEYS = /(payments|developers|store)\.spec\.ts/;
+
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60_000,
   forbidOnly: Boolean(process.env.CI),
   use: { baseURL: 'http://localhost:3000', trace: 'retain-on-failure' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // The journeys that customers and merchants depend on, in the other engines.
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: JOURNEYS },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: JOURNEYS },
+  ],
   webServer: [
     {
       command: 'pnpm --filter @forgepay/api start',

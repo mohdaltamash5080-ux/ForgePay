@@ -9,10 +9,15 @@ import {
 
 // What the merchant dashboard asks for and receives.
 
-const day = z.iso.date();
+// Far beyond anything real, and dates at the edge of the calendar break sums.
+const day = z.iso
+  .date()
+  .refine((text) => text >= '2000-01-01' && text < '2100-01-01', 'Choose a year from 2000 to 2099');
 const timeZone = z
   .string()
   .max(64)
+  // Names only. JavaScript also takes "+05:30", which PostgreSQL reads backwards.
+  .regex(/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/, 'Unknown time zone')
   .refine((zone) => {
     try {
       new Intl.DateTimeFormat('en', { timeZone: zone });
@@ -35,7 +40,15 @@ const inOrder = (value: { from?: string | undefined; to?: string | undefined }) 
 const RANGE_ERROR = { message: 'The start date must not be after the end date', path: ['from'] };
 
 export const overviewQuery = z
-  .strictObject({ from: day, to: day, timeZone, currency: z.string().length(3).optional() })
+  .strictObject({
+    from: day,
+    to: day,
+    timeZone,
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
+  })
   .refine(inOrder, RANGE_ERROR)
   .refine(({ from, to }) => Date.parse(to) - Date.parse(from) <= 366 * 86_400_000, {
     message: 'Choose at most one year',

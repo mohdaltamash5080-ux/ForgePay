@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import type { Deps } from './deps.ts';
 import { errorHandler, notFoundHandler } from './lib/errors.ts';
+import { identifyVisitor, plainTextOnly, refuseZeroBytes } from './middleware/entrance.ts';
 import { requireTrustedOrigin } from './middleware/session.ts';
 import { adminRoutes } from './modules/admin/routes.ts';
 import { authRoutes } from './modules/auth/routes.ts';
@@ -16,7 +17,7 @@ import { v1Routes } from './modules/v1/routes.ts';
 export function createApp(deps: Deps) {
   const { config, db, redis, logger } = deps;
   const app = express();
-  app.set('trust proxy', config.TRUST_PROXY_HOPS);
+  app.use(identifyVisitor(config));
 
   app.use(
     pinoHttp({
@@ -31,6 +32,7 @@ export function createApp(deps: Deps) {
     }),
   );
   app.use(helmet());
+  app.use(refuseZeroBytes);
 
   app.get('/health/live', (_req, res) => {
     res.json({ data: { status: 'ok' } });
@@ -59,7 +61,7 @@ export function createApp(deps: Deps) {
     res.set('Cache-Control', 'no-store');
     next();
   });
-  const readJson = express.json({ limit: '32kb' });
+  const readJson = express.json({ limit: '32kb', reviver: plainTextOnly });
 
   // 1. The public API, for merchants' servers. No CORS headers on purpose:
   //    browsers must never hold a secret key.

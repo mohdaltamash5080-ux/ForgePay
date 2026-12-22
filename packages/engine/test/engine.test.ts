@@ -5,6 +5,7 @@ import { createProviders } from '@forgepay/providers';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   cancelPayment,
+  cleanUp,
   createCheckoutSession,
   createOrder,
   createPaymentLink,
@@ -577,6 +578,44 @@ describe('disputes', () => {
     expect(await reconcileMerchant(engine, shop)).toMatchObject({ issues: 1 });
     const [issue] = await db.reconciliationIssue.findMany({ where: shop });
     expect(issue!.kind).toBe('LEDGER_DISPUTE_MISMATCH');
+  });
+});
+
+describe('clean-up', () => {
+  it('forgets webhook history after 90 days, but nothing that is still waiting', async () => {
+    await paid();
+    const old = await db.webhookEvent.findMany({ where: shop });
+    const url = 'https://a.example';
+    const endpointId = newId('webhookEndpoint');
+    await db.webhookEndpoint.create({
+      data: { id: endpointId, ...shop, url, encryptedSecret: 'x', events: [] },
+    });
+    const [finished, waiting, unsent] = old;
+    await db.webhookEvent.updateMany({
+      where: { id: { in: [finished!.id, waiting!.id] } },
+      data: { dispatchedAt: new Date() },
+    });
+    const delivery = (eventId: string) => ({
+      id: newId('webhookDelivery'),
+      ...shop,
+      eventId,
+      endpointId,
+      attemptNumber: 1,
+      scheduledFor: new Date(),
+    });
+    await db.webhookDelivery.createMany({
+      data: [
+        { ...delivery(finished!.id), status: 'DEAD', finishedAt: new Date() },
+        delivery(waiting!.id),
+      ],
+    });
+    wait(89 * 86_400);
+    await cleanUp(engine);
+    expect(await db.webhookEvent.count({ where: shop })).toBe(3);
+    wait(2 * 86_400);
+    await cleanUp(engine);
+    const left = await db.webhookEvent.findMany({ where: shop });
+    expect(left.map(({ id }) => id).sort()).toEqual([waiting!.id, unsent!.id].sort());
   });
 });
 
