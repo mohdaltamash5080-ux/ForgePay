@@ -1,7 +1,9 @@
 import { createDatabase } from '@forgepay/db';
+import type { Engine } from '@forgepay/engine';
 import { createProviders } from '@forgepay/providers';
 import { createMailSender, startWorkers } from '@forgepay/jobs';
-import { connectProducer, connectWorker, createProducer } from '@forgepay/queue';
+import { connectProducer, connectWorker, createProducer, createSecretBox } from '@forgepay/queue';
+import { createSender, createWebhooks } from '@forgepay/webhooks';
 import { createApp } from './app.ts';
 import { loadConfig, loadLocalEnvFile } from './config.ts';
 import { createLogger } from './lib/logger.ts';
@@ -12,10 +14,31 @@ const logger = createLogger(config.LOG_LEVEL);
 const db = createDatabase(config.DATABASE_URL);
 const redis = connectProducer(config.REDIS_URL);
 redis.on('error', (err) => logger.error({ err }, 'Redis connection problem'));
-const engine = { db, providers: createProviders(db), clock: () => new Date() };
 const producer = createProducer(redis, config.APP_SECRET);
+const engine: Engine = {
+  db,
+  providers: createProviders(db),
+  clock: () => new Date(),
+  // If Redis is down, the worker's regular sweep finds the events instead.
+  onEvents: () =>
+    void producer
+      .announceEvents()
+      .catch((err: unknown) => logger.error({ err }, 'New events not announced')),
+};
+const allowPrivate = config.WEBHOOKS_ALLOW_PRIVATE;
+const webhooks = createWebhooks({
+  engine,
+  box: createSecretBox(config.APP_SECRET),
+  allowPrivate,
+  send: createSender({ allowPrivate }),
+  // Saved already, so a failure here only means a short wait for the sweep.
+  schedule: (id, at) =>
+    producer
+      .scheduleDelivery(id, at)
+      .catch((err: unknown) => logger.error({ err, id }, 'Delivery not scheduled')),
+});
 
-const app = createApp({ config, db, redis, engine, producer, logger });
+const app = createApp({ config, db, redis, engine, producer, webhooks, logger });
 const server = app.listen(config.PORT, (error) => {
   if (error) {
     logger.fatal({ err: error }, 'The API could not start');
@@ -34,6 +57,7 @@ async function startBackgroundJobs() {
     sendMail: config.SMTP_URL
       ? createMailSender(config.SMTP_URL, config.EMAIL_FROM)
       : () => Promise.reject(new Error('SMTP_URL is not set')),
+    allowPrivateWebhooks: allowPrivate,
     logger,
   });
   logger.info('Background jobs are running inside the API');

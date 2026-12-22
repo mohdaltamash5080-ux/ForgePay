@@ -1,6 +1,6 @@
 {
   "$schema": "https://turborepo.com/schema.json",
-  "globalEnv": ["NODE_ENV"],
+  "globalEnv": ["NODE_ENV", "VERCEL_PROJECT_PRODUCTION_URL"],
   "globalPassThroughEnv": [
     "API_ORIGIN",
     "APP_SECRET",

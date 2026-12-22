@@ -30,6 +30,9 @@ import { csvRow } from '../../lib/csv.ts';
 import { respondOnce } from '../../lib/idempotency.ts';
 import { getMerchant, requireMerchant } from '../../middleware/merchant.ts';
 import { getAuth } from '../../middleware/session.ts';
+import { apiKeyRoutes } from '../developers/api-keys.ts';
+import { paymentLinkRoutes } from '../developers/payment-links.ts';
+import { deliveryRoutes, webhookRoutes } from '../developers/webhooks.ts';
 
 const MAX_EXPORT_ROWS = 100_000;
 
@@ -143,5 +146,9 @@ export function dashboardRoutes(deps: Deps): Router {
     res.status(201).json({ data: { orderId: order.id, url: checkoutUrl(config, sessionId) } });
   });
 
+  router.use('/api-keys', apiKeyRoutes(deps));
+  router.use('/webhooks', webhookRoutes(deps));
+  router.use('/webhook-deliveries', deliveryRoutes(deps));
+  router.use('/payment-links', paymentLinkRoutes(deps));
   return router;
 }

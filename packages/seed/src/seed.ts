@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { API_SCOPES } from '@forgepay/contracts';
 import { createDatabase, hashPassword, newId } from '@forgepay/db';
 import { seedPayments } from './payments.ts';
 
@@ -74,10 +75,10 @@ async function seedApiKey(merchantId: string, createdById: string, secret: strin
       name: 'Demo key',
       prefix: secret.slice(0, 15),
       keyHash,
-      scopes: ['orders:read', 'orders:write', 'payments:read', 'refunds:read', 'refunds:write'],
+      scopes: [...API_SCOPES],
       createdById,
     },
-    update: {},
+    update: { scopes: [...API_SCOPES] },
   });
 }
 

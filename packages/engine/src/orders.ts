@@ -18,6 +18,7 @@ async function saveCustomer(
   scope: TenantScope,
   now: Date,
   customer: NonNullable<CreateOrderInput['customer']>,
+  mayUpdate: boolean,
 ): Promise<string> {
   await tx.customer.createMany({
     data: { id: newId('customer'), ...scope, ...customer, createdAt: now },
@@ -26,7 +27,7 @@ async function saveCustomer(
   const key = { merchantId_mode_email: { ...scope, email: customer.email } };
   const { id } = await tx.customer.findUniqueOrThrow({ where: key });
   const { name, phone } = customer;
-  if (name || phone) {
+  if (mayUpdate && (name || phone)) {
     await tx.customer.update({
       where: { id },
       data: { ...(name && { name }), ...(phone && { phone }) },
@@ -41,18 +42,24 @@ export async function createOrder(
   scope: TenantScope,
   id: string,
   input: CreateOrderInput,
+  /** Set when a visitor starts the order from a payment link. */
+  paymentLinkId: string | null = null,
 ): Promise<Order> {
   const now = engine.clock();
   return inTransaction(engine, scope, async (tx) => {
     const existing = await tx.order.findUnique({ where: { id } });
     if (existing) return existing;
     const { customer, receipt, description, amount, currency, metadata } = input;
-    const customerId = customer ? await saveCustomer(tx, scope, now, customer) : null;
+    // Anyone can type any email into a payment link, so that never changes the
+    // details the merchant already has for a customer.
+    const mayUpdate = paymentLinkId === null;
+    const customerId = customer ? await saveCustomer(tx, scope, now, customer, mayUpdate) : null;
     return tx.order.create({
       data: {
         id,
         ...scope,
         customerId,
+        paymentLinkId,
         amount: BigInt(amount),
         currency,
         receipt: receipt ?? null,

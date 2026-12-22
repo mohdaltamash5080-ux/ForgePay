@@ -23,7 +23,7 @@ type Options<T extends object> = {
   /** Must be safe to repeat with the same ID. */
   create: (id: string) => Promise<T>;
   /** Adds anything secret just before sending, so that it is never stored. */
-  decorate?: (body: T) => object;
+  decorate?: (body: T) => object | Promise<object>;
 };
 
 /**
@@ -77,7 +77,7 @@ export async function respondOnce<T extends object>(
   }
   if (record.status === 'COMPLETED') {
     res.set('Idempotent-Replayed', 'true');
-    res.status(record.responseStatus!).json({ data: decorate(record.responseBody as T) });
+    res.status(record.responseStatus!).json({ data: await decorate(record.responseBody as T) });
     return;
   }
   if (created === 0) {
@@ -108,7 +108,7 @@ export async function respondOnce<T extends object>(
       responseBody: body as Prisma.InputJsonObject,
     },
   });
-  res.status(201).json({ data: decorate(body) });
+  res.status(201).json({ data: await decorate(body) });
 }
 
 const inProgress = () =>

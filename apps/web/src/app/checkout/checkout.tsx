@@ -6,6 +6,7 @@ import { Check, Clock, LoaderCircle, TimerOff } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Logo } from '@/components/logo';
+import { brandButton, MerchantMark } from '@/components/merchant-mark';
 import { Button, buttonClass, cn, Notice, Skeleton } from '@/components/ui';
 import { api } from '@/lib/api';
 import { readableOn } from '@/lib/brand';
@@ -78,16 +79,7 @@ function CheckoutPageBody({ checkout, token }: { checkout: CheckoutView; token: 
       </p>
       <div className="mx-auto grid w-full max-w-4xl flex-1 content-start gap-8 px-5 py-8 md:grid-cols-[1fr_1.15fr] md:gap-14 md:py-16">
         <section aria-label="Order" className="grid content-start gap-5">
-          <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="grid size-10 place-items-center bg-(--brand) text-lg font-bold text-(--on-brand)"
-              style={{ clipPath: 'polygon(14% 0, 100% 0, 100% 78%, 80% 100%, 0 100%, 0 22%)' }}
-            >
-              {merchantName.trim().charAt(0).toUpperCase()}
-            </span>
-            <span className="font-semibold">{merchantName}</span>
-          </div>
+          <MerchantMark name={merchantName} />
           <div className="grid gap-1">
             <p className="text-muted">{order.description ?? 'Your order'}</p>
             <p className="text-4xl font-bold tracking-tight">{amount}</p>
@@ -130,8 +122,6 @@ function CheckoutPageBody({ checkout, token }: { checkout: CheckoutView; token: 
     </div>
   );
 }
-
-const brandButton = 'bg-(--brand) text-(--on-brand) hover:bg-(--brand) hover:opacity-90';
 
 function PayForm({
   checkout,

@@ -36,6 +36,15 @@ export const ID_PREFIX = {
 /** A secret key: 40 random characters, about 238 bits. */
 export const newApiSecret = (mode: 'test' | 'live') => `fp_${mode}_sk_${randomText(40)}`;
 
+/** A public key. It can only read what any visitor to the checkout can see. */
+export const newPublicKey = (mode: 'test' | 'live') => `fp_${mode}_pk_${randomText(40)}`;
+
+/** Signs webhooks for one endpoint. */
+export const newWebhookSecret = () => `whsec_${randomText(40)}`;
+
+/** The end of a payment link's address: about 95 bits, so it cannot be guessed. */
+export const newLinkSlug = () => randomText(16);
+
 /** Creates an ID such as "ord_4fT0...". The prefix makes IDs readable in logs. */
 export function newId(kind: keyof typeof ID_PREFIX): string {
   return `${ID_PREFIX[kind]}_${randomText(LENGTH)}`;

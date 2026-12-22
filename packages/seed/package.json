@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@forgepay/contracts": "workspace:*",
     "@forgepay/db": "workspace:*",
     "@forgepay/engine": "workspace:*",
     "@forgepay/providers": "workspace:*"

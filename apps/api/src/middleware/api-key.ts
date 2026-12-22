@@ -1,3 +1,4 @@
+import type { ApiScope } from '@forgepay/contracts';
 import type { ApiKey } from '@forgepay/db';
 import type { TenantScope } from '@forgepay/engine';
 import type { Request, RequestHandler } from 'express';
@@ -5,9 +6,6 @@ import type { Deps } from '../deps.ts';
 import { hashToken } from '../lib/crypto.ts';
 import { ApiError } from '../lib/errors.ts';
 import { enforceRateLimit } from '../lib/rate-limit.ts';
-
-export type ApiScope =
-  'orders:read' | 'orders:write' | 'payments:read' | 'refunds:read' | 'refunds:write';
 
 type ApiKeyContext = { key: ApiKey; scope: TenantScope };
 
@@ -19,20 +17,31 @@ declare global {
   }
 }
 
-const KEY_FORMAT = /^Bearer (fp_(test|live)_sk_[A-Za-z0-9]{40})$/;
+const KEY_FORMAT = /^Bearer (fp_(test|live)_(sk|pk)_[A-Za-z0-9]{40})$/;
 const BAD_KEYS_PER_IP = { name: 'bad-key-ip', max: 30, windowSeconds: 60 };
 const REQUESTS_PER_KEY = { name: 'api-key', max: 600, windowSeconds: 60 };
 
-/** Checks the secret key in "Authorization: Bearer fp_test_sk_...". */
-export function requireApiKey(deps: Deps): RequestHandler {
+/**
+ * Checks the key in "Authorization: Bearer fp_test_sk_...". Secret keys act for
+ * the merchant. Public keys (pk) only open the few routes that ask for one.
+ */
+export function requireApiKey(deps: Deps, kind: ApiKey['kind'] = 'SECRET'): RequestHandler {
   const { db } = deps;
   return async (req, _res, next) => {
     const refuse = async () => {
       await enforceRateLimit(deps, BAD_KEYS_PER_IP, req.ip ?? 'unknown');
       return new ApiError('INVALID_API_KEY', 'The API key is missing or not valid.');
     };
-    const [, secret, mode] = KEY_FORMAT.exec(req.get('authorization') ?? '') ?? [];
+    const [, secret, mode, type] = KEY_FORMAT.exec(req.get('authorization') ?? '') ?? [];
     if (!secret) throw await refuse();
+    if (type !== (kind === 'SECRET' ? 'sk' : 'pk')) {
+      throw new ApiError(
+        'INVALID_API_KEY',
+        kind === 'SECRET'
+          ? 'This is a public key. Use a secret key, and only from your server.'
+          : 'Use a public key here. Never put a secret key in a web page.',
+      );
+    }
     if (mode === 'live') throw new ApiError('LIVE_MODE_DISABLED', 'Live mode is not available.');
 
     const found = await db.apiKey.findUnique({
@@ -41,7 +50,7 @@ export function requireApiKey(deps: Deps): RequestHandler {
     });
     const now = new Date();
     const usable =
-      found?.kind === 'SECRET' &&
+      found?.kind === kind &&
       found.mode === 'TEST' &&
       !found.revokedAt &&
       !(found.expiresAt && found.expiresAt <= now);

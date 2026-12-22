@@ -1,4 +1,7 @@
 import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { createDatabase, newId, type Database, type TenantScope } from '@forgepay/db';
 import { prepareTestDatabase } from '@forgepay/db/testing';
 import { createOrder, getPayment, payOrder, type Engine } from '@forgepay/engine';
@@ -8,6 +11,7 @@ import {
   connectWorker,
   createProducer,
   createSecretBox,
+  createWebhookQueue,
   type Email,
   type Producer,
 } from '@forgepay/queue';
@@ -57,6 +61,7 @@ const start = () =>
     connection: workerConnection,
     appSecret: SECRET,
     sendMail: async (email) => void sent.push(email),
+    allowPrivateWebhooks: true,
     logger: pino({ level: 'silent' }),
   });
 
@@ -104,5 +109,41 @@ describe('jobs', () => {
       },
       { timeout: 10_000, interval: 100 },
     );
+  });
+
+  it('delivers a webhook within moments, from payment to a real server', async () => {
+    offset = 0; // the test above moved the clock forward
+    const bodies: string[] = [];
+    const server = createServer(async (request, response) => {
+      let body = '';
+      for await (const chunk of request) body += chunk;
+      bodies.push(body);
+      response.end();
+    }).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const { port } = server.address() as AddressInfo;
+    const queue = createWebhookQueue(producerConnection);
+    const box = createSecretBox(SECRET);
+    await db.webhookEndpoint.create({
+      data: {
+        id: newId('webhookEndpoint'),
+        ...scope,
+        url: `http://127.0.0.1:${port}/hook`,
+        events: ['payment.succeeded'],
+        encryptedSecret: box.seal('whsec_x'),
+        createdAt: new Date(0),
+      },
+    });
+    const input = { amount: 500, currency: 'INR' as const, metadata: {} };
+    const order = await createOrder(engine, scope, newId('order'), input);
+    const announcing = { ...engine, onEvents: () => void queue.announceEvents() };
+    const payment = await payOrder(announcing, scope, order.id, 'card_success');
+    await vi.waitFor(() => expect(bodies).toHaveLength(1), { timeout: 5_000 });
+    expect(JSON.parse(bodies[0]!)).toMatchObject({
+      type: 'payment.succeeded',
+      data: { id: payment.id },
+    });
+    await queue.close();
+    server.close();
   });
 });

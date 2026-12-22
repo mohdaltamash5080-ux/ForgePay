@@ -1,7 +1,9 @@
 import type { CurrentUser } from '@forgepay/contracts';
 import { createDatabase, newApiSecret, newId, type MemberRole } from '@forgepay/db';
 import { createProviders } from '@forgepay/providers';
-import type { Email, ExpiryJob } from '@forgepay/queue';
+import { API_SCOPES } from '@forgepay/contracts';
+import { createSecretBox, type Email, type ExpiryJob } from '@forgepay/queue';
+import { createSender, createWebhooks } from '@forgepay/webhooks';
 import { prepareTestDatabase } from '@forgepay/db/testing';
 import { Redis } from 'ioredis';
 import supertest from 'supertest';
@@ -12,13 +14,6 @@ import { createLogger } from '../src/lib/logger.ts';
 
 export const ORIGIN = 'http://localhost:3000';
 export const PASSWORD = 'correct horse battery';
-const ALL_SCOPES = [
-  'orders:read',
-  'orders:write',
-  'payments:read',
-  'refunds:read',
-  'refunds:write',
-];
 const AUTH = '/api/internal/auth';
 
 export async function createTestApp() {
@@ -48,7 +43,14 @@ export async function createTestApp() {
   };
   const providers = createProviders(db, { timeoutMs: 0 });
   const engine = { db, providers, clock: () => new Date() };
-  const deps = { config, db, redis, engine, producer, logger };
+  const webhooks = createWebhooks({
+    engine,
+    box: createSecretBox(config.APP_SECRET),
+    allowPrivate: false,
+    send: createSender({ allowPrivate: false }),
+    schedule: async () => {}, // tests call deliver() themselves
+  });
+  const deps = { config, db, redis, engine, producer, webhooks, logger };
   const app = createApp(deps);
 
   let nextIp = 1;
@@ -100,7 +102,7 @@ export async function createTestApp() {
   }
 
   /** A merchant's server, holding a new secret key. */
-  async function createApiClient(scopes = ALL_SCOPES) {
+  async function createApiClient(scopes: string[] = [...API_SCOPES]) {
     const merchant = await db.merchant.create({
       data: { id: newId('merchant'), name: 'API Shop' },
     });

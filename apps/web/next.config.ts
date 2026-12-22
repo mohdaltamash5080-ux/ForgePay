@@ -6,11 +6,10 @@ const config: NextConfig = {
   transpilePackages: ['@forgepay/contracts'],
   poweredByHeader: false,
 
-  // The browser talks only to this site, which passes dashboard calls to the
-  // API. That keeps the login cookie on one domain. The value is fixed when the
+  // The browser talks only to this site, which passes calls to the API. That keeps the login cookie on one domain. The value is fixed when the
   // site is built, so set API_ORIGIN before "next build".
   async rewrites() {
-    return ['internal', 'checkout'].map((area) => ({
+    return ['internal', 'checkout', 'v1'].map((area) => ({
       source: `/api/${area}/:path*`,
       destination: `${apiOrigin}/api/${area}/:path*`,
     }));

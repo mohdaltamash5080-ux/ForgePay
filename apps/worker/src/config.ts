@@ -8,6 +8,11 @@ const schema = z.object({
   SMTP_URL: z.url(),
   EMAIL_FROM: z.string().default('ForgePay <no-reply@forgepay.test>'),
   APP_SECRET: z.string().min(32),
+  /** Lets webhooks reach this computer. Refused in production. */
+  WEBHOOKS_ALLOW_PRIVATE: z
+    .stringbool()
+    .default(false)
+    .refine((allowed) => !allowed || process.env.NODE_ENV !== 'production', 'Not in production'),
   LOG_LEVEL: z.string().default('info'),
 });
 

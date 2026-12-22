@@ -2,13 +2,17 @@
 
 import {
   ArrowLeftRight,
+  BookOpen,
   ChartNoAxesColumn,
+  KeyRound,
+  Link2,
   LogOut,
   Menu,
   RotateCcw,
   Settings,
   UserRound,
   Users,
+  Webhook,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -27,6 +31,9 @@ const PAGES: { path: string; label: string; Icon: LucideIcon }[] = [
   { path: '/payments', label: 'Transactions', Icon: ArrowLeftRight },
   { path: '/refunds', label: 'Refunds', Icon: RotateCcw },
   { path: '/customers', label: 'Customers', Icon: Users },
+  { path: '/payment-links', label: 'Payment links', Icon: Link2 },
+  { path: '/api-keys', label: 'API keys', Icon: KeyRound },
+  { path: '/webhooks', label: 'Webhooks', Icon: Webhook },
   { path: '/settings', label: 'Settings', Icon: Settings },
 ];
 
@@ -83,6 +90,10 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
         })}
       </nav>
       <div className="mt-auto grid gap-1">
+        <Link href="/docs" className={itemClass}>
+          <BookOpen aria-hidden="true" className="size-4.5" />
+          Documentation
+        </Link>
         <Link href="/account" className={itemClass}>
           <UserRound aria-hidden="true" className="size-4.5" />
           <span className="truncate">{me.user.name}</span>

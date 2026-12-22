@@ -159,7 +159,7 @@ model ApiKey {
   mode        Mode
   kind        ApiKeyKind
   name        String
-  prefix      String // safe to display, e.g. "fp_test_sk_a1B2"
+  prefix      String // safe to display: a secret key's beginning, or a whole public key
   keyHash     String     @unique
   scopes      String[]
   createdById String
@@ -687,6 +687,8 @@ model WebhookDelivery {
   responseBody   String? // truncated before saving
   errorMessage   String?
   durationMs     Int?
+  scheduledFor   DateTime // when this attempt is due
+  startedAt      DateTime? // set by the worker that is sending it
   createdAt      DateTime       @default(now())
   finishedAt     DateTime?
 
@@ -697,6 +699,7 @@ model WebhookDelivery {
   @@unique([eventId, endpointId, attemptNumber])
   @@index([endpointId, createdAt])
   @@index([merchantId, mode, status])
+  @@index([status, scheduledFor])
   @@map("webhook_deliveries")
 }
 

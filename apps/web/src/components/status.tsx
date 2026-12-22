@@ -1,7 +1,14 @@
-import type { PaymentBody, RefundBody } from '@forgepay/contracts';
+import type {
+  ApiKeyRow,
+  DeliveryRow,
+  PaymentBody,
+  PaymentLinkBody,
+  RefundBody,
+} from '@forgepay/contracts';
 import {
   Ban,
   Check,
+  CircleAlert,
   Clock,
   RotateCcw,
   ShieldCheck,
@@ -13,7 +20,13 @@ import {
 import { cn } from './ui';
 
 type Tone = 'success' | 'danger' | 'warning' | 'neutral' | 'accent';
-export type StatusName = PaymentBody['status'] | RefundBody['status'] | 'ORDER_CREATED';
+export type StatusName =
+  | PaymentBody['status']
+  | RefundBody['status']
+  | ApiKeyRow['status']
+  | DeliveryRow['status']
+  | PaymentLinkBody['status']
+  | 'ORDER_CREATED';
 
 export const STATUS: Record<StatusName, { label: string; tone: Tone; Icon: LucideIcon }> = {
   ORDER_CREATED: { label: 'Order created', tone: 'neutral', Icon: ShoppingBag },
@@ -25,6 +38,11 @@ export const STATUS: Record<StatusName, { label: string; tone: Tone; Icon: Lucid
   EXPIRED: { label: 'Expired', tone: 'neutral', Icon: TimerOff },
   CANCELLED: { label: 'Cancelled', tone: 'neutral', Icon: Ban },
   PARTIALLY_REFUNDED: { label: 'Partly refunded', tone: 'accent', Icon: RotateCcw },
+  ACTIVE: { label: 'Active', tone: 'success', Icon: Check },
+  DISABLED: { label: 'Switched off', tone: 'neutral', Icon: Ban },
+  REVOKED: { label: 'Revoked', tone: 'neutral', Icon: Ban },
+  COMPLETED: { label: 'Limit reached', tone: 'accent', Icon: Check },
+  DEAD: { label: 'Gave up', tone: 'danger', Icon: CircleAlert },
   REFUNDED: { label: 'Refunded', tone: 'accent', Icon: RotateCcw },
 };
 

@@ -74,65 +74,83 @@ export type CreateCheckoutSessionInput = z.infer<typeof createCheckoutSessionInp
 export type CreateRefundInput = z.infer<typeof createRefundInput>;
 export type ListPaymentsQuery = z.infer<typeof listPaymentsQuery>;
 
-type PaymentStatusName = (typeof PAYMENT_STATUS_FILTER)[number];
+const mode = z.enum(['TEST', 'LIVE']);
+const timestamp = z.iso.datetime();
+const minorUnits = z.number().int().describe('In the smallest unit: 49900 is INR 499.00.');
 
-export type OrderBody = {
-  id: string;
-  object: 'order';
-  mode: 'TEST' | 'LIVE';
-  amount: number;
-  currency: string;
-  status: 'CREATED' | 'PAID' | 'EXPIRED' | 'CANCELLED';
-  receipt: string | null;
-  description: string | null;
-  customerId: string | null;
-  metadata: Record<string, string>;
-  expiresAt: string;
-  createdAt: string;
-};
+export const orderBody = z.strictObject({
+  id: z.string(),
+  object: z.literal('order'),
+  mode,
+  amount: minorUnits,
+  currency: z.string(),
+  status: z.enum(['CREATED', 'PAID', 'EXPIRED', 'CANCELLED']),
+  receipt: z.string().nullable(),
+  description: z.string().nullable(),
+  customerId: z.string().nullable(),
+  paymentLinkId: z.string().nullable(),
+  metadata: z.record(z.string(), z.string()),
+  expiresAt: timestamp,
+  createdAt: timestamp,
+});
+export type OrderBody = z.infer<typeof orderBody>;
 
-export type PaymentBody = {
-  id: string;
-  object: 'payment';
-  mode: 'TEST' | 'LIVE';
-  orderId: string;
-  amount: number;
-  currency: string;
-  status: PaymentStatusName;
-  method: 'UPI' | 'CARD' | 'NETBANKING';
-  capturedAmount: number;
-  refundedAmount: number;
-  refundableAmount: number;
-  failure: { code: string; message: string } | null;
-  createdAt: string;
-};
+export const paymentBody = z.strictObject({
+  id: z.string(),
+  object: z.literal('payment'),
+  mode,
+  orderId: z.string(),
+  amount: minorUnits,
+  currency: z.string(),
+  status: z.enum(PAYMENT_STATUS_FILTER),
+  method: z.enum(['UPI', 'CARD', 'NETBANKING']),
+  capturedAmount: minorUnits,
+  refundedAmount: minorUnits,
+  refundableAmount: minorUnits,
+  failure: z.strictObject({ code: z.string(), message: z.string() }).nullable(),
+  createdAt: timestamp,
+});
+export type PaymentBody = z.infer<typeof paymentBody>;
 
-export type PaymentDetailBody = PaymentBody & {
-  history: { from: string | null; to: string; cause: string; at: string }[];
-  refunds: RefundBody[];
-};
+export const refundBody = z.strictObject({
+  id: z.string(),
+  object: z.literal('refund'),
+  mode,
+  paymentId: z.string(),
+  amount: minorUnits,
+  currency: z.string(),
+  status: z.enum(['PENDING', 'SUCCEEDED', 'FAILED']),
+  reason: z.string().nullable(),
+  failureCode: z.string().nullable(),
+  createdAt: timestamp,
+});
+export type RefundBody = z.infer<typeof refundBody>;
 
-export type RefundBody = {
-  id: string;
-  object: 'refund';
-  mode: 'TEST' | 'LIVE';
-  paymentId: string;
-  amount: number;
-  currency: string;
-  status: 'PENDING' | 'SUCCEEDED' | 'FAILED';
-  reason: string | null;
-  failureCode: string | null;
-  createdAt: string;
-};
+export const paymentDetailBody = paymentBody.extend({
+  history: z.array(
+    z.strictObject({
+      from: z.string().nullable(),
+      to: z.string(),
+      cause: z.string(),
+      at: timestamp,
+    }),
+  ),
+  refunds: z.array(refundBody),
+});
+export type PaymentDetailBody = z.infer<typeof paymentDetailBody>;
 
-export type CheckoutSessionBody = {
-  id: string;
-  object: 'checkout_session';
-  mode: 'TEST' | 'LIVE';
-  orderId: string;
-  status: 'OPEN' | 'COMPLETED' | 'EXPIRED';
-  expiresAt: string;
-};
+export const checkoutSessionBody = z.strictObject({
+  id: z.string(),
+  object: z.literal('checkout_session'),
+  mode,
+  orderId: z.string(),
+  status: z.enum(['OPEN', 'COMPLETED', 'EXPIRED']),
+  expiresAt: timestamp,
+});
+export type CheckoutSessionBody = z.infer<typeof checkoutSessionBody>;
+export const newCheckoutSessionBody = checkoutSessionBody.extend({
+  url: z.string().describe('Send the customer here.'),
+});
 
 /** What the customer's browser may see. */
 export type CheckoutView = {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export * from './dashboard.ts';
+export * from './developers.ts';
 export * from './payments.ts';
 
 // Shapes shared by the API and the web app, so both sides agree on them.
@@ -31,6 +32,9 @@ export const ERROR_CODES = [
   'REFUND_EXCEEDS_BALANCE',
   'RETURN_URL_NOT_ALLOWED',
   'CHECKOUT_SESSION_CLOSED',
+  'PAYMENT_LINK_CLOSED',
+  'WEBHOOK_URL_NOT_ALLOWED',
+  'LIMIT_REACHED',
   'EMAIL_UNAVAILABLE',
   'SERVICE_UNAVAILABLE',
   'INTERNAL_ERROR',

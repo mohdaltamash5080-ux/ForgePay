@@ -2,7 +2,7 @@
 
 A payment gateway simulator for developers. It is a portfolio project that runs on simulated money only.
 
-**Status: Phase 4 of 9 (dashboard and checkout) is complete.** Merchants can take, follow and refund simulated payments in the browser or through the API. API key management, webhook delivery and payment links are not built yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md).
+**Status: Phase 5 of 9 (API keys, webhooks and payment links) is complete.** Merchants can take, follow and refund simulated payments in the browser or through the API, hear about them through signed webhooks, and share payment links. The SDK, demo store and admin pages are not built yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md). There is a trial demo at https://forgepay.vercel.app.
 
 ForgePay has no PCI DSS certification, RBI approval or production sign-off. Do not use it for real payments.
 
@@ -57,19 +57,26 @@ They all use the password printed by `pnpm env:create`, which is also `SEED_PASS
 
 ## The public API
 
-Send `Authorization: Bearer <key>`. Every POST also needs an `Idempotency-Key` header: any text that is unique to that request. Sending the same request again with the same key returns the first answer instead of doing the work twice.
+The guide and the full reference are part of the website: http://localhost:3000/docs. The machine-readable version is at http://localhost:3000/api/v1/openapi.json, and works in Swagger and Postman. Both are built from the same rules that check real requests.
 
-| Request                          | Purpose                                                |
-| -------------------------------- | ------------------------------------------------------ |
-| `POST /api/v1/orders`            | Create an order                                        |
-| `GET /api/v1/orders/:id`         | Read an order                                          |
-| `POST /api/v1/checkout/sessions` | Start a checkout for an order                          |
-| `GET /api/v1/payments`           | List payments (`status`, `orderId`, `limit`, `cursor`) |
-| `GET /api/v1/payments/:id`       | Read a payment, its history and its refunds            |
-| `POST /api/v1/refunds`           | Refund all or part of a payment                        |
-| `GET /api/v1/refunds/:id`        | Read a refund                                          |
+| Request                                            | Purpose                                           |
+| -------------------------------------------------- | ------------------------------------------------- |
+| `POST /api/v1/orders`                              | Create an order                                   |
+| `GET /api/v1/orders/:id`                           | Read an order                                     |
+| `POST /api/v1/checkout/sessions`                   | Start a checkout for an order                     |
+| `GET /api/v1/checkout/config`                      | Read the shop's name and colour with a public key |
+| `GET /api/v1/payments`, `/:id`                     | List or read payments                             |
+| `POST /api/v1/refunds`, `GET /:id`                 | Refund a payment, or read a refund                |
+| `POST` and `GET /api/v1/payment-links`, `GET /:id` | Create, list or read payment links                |
+| `POST` and `GET /api/v1/webhooks`                  | Create or list webhooks                           |
 
-Amounts are whole numbers in the smallest unit: `49900` is INR 499.00. Chai Kart's demo key is `DEMO_SECRET_KEY` in `.env`. Until Phase 5 this is the only way to get a key.
+Create keys on the dashboard's **API keys** page. Chai Kart also has a ready-made one, `DEMO_SECRET_KEY` in `.env`.
+
+### Try webhooks without a server
+
+On the **Webhooks** page, create one with the address `https://sandbox.forgepay.test/recover` and press **Send test event**. It fails twice and then works, after about a minute. `/ok`, `/fail` and `/timeout` do what they say.
+
+To receive them on your own computer, use an address such as `http://localhost:3001/webhooks`. That is allowed only while `WEBHOOKS_ALLOW_PRIVATE=true`, which is refused in production.
 
 ## Check the code
 
@@ -96,10 +103,11 @@ Tests create and drop their own databases, named `forgepay_test_*`. They never t
 ```text
 apps/web              Next.js website
 apps/api              Express API
-apps/worker           Background jobs: email, expiry, sweeps, reconciliation
+apps/worker           Background jobs: webhooks, email, expiry, sweeps, reconciliation
 packages/core         Payment states, refund and ledger rules (no database)
 packages/engine       Orders, payments, refunds, ledger and reconciliation
 packages/providers    Provider interface, sandbox, and three disabled adapters
+packages/webhooks     Signing, safe sending, retries and delivery history
 packages/queue        Job definitions and encryption for queued email
 packages/seed         Demo accounts and payments
 packages/db           Prisma schema, migrations and merchant scoping

@@ -1,11 +1,14 @@
 import { cleanUp, reconcileAll, resolvePayment, sweep, type Engine } from '@forgepay/engine';
 import {
   createSecretBox,
+  createWebhookQueue,
   QUEUES,
   type Email,
   type ExpiryJob,
   type SealedEmailJob,
+  type WebhookJob,
 } from '@forgepay/queue';
+import { createSender, createWebhooks } from '@forgepay/webhooks';
 import { Queue, Worker, type Job } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { createTransport } from 'nodemailer';
@@ -22,13 +25,30 @@ export type WorkerDeps = {
   connection: Redis;
   appSecret: string;
   sendMail: (email: Email) => Promise<unknown>;
+  /** Lets webhooks reach this computer. For local development only. */
+  allowPrivateWebhooks: boolean;
   logger: Logger;
 };
 
 /** Starts one worker per queue, plus the timetable for regular jobs. */
 export async function startWorkers(deps: WorkerDeps) {
-  const { engine, connection, appSecret, sendMail, logger } = deps;
+  const { connection, appSecret, sendMail, allowPrivateWebhooks, logger } = deps;
   const box = createSecretBox(appSecret);
+  const webhookQueue = createWebhookQueue(connection);
+  const engine: Engine = {
+    ...deps.engine,
+    onEvents: () =>
+      void webhookQueue
+        .announceEvents()
+        .catch((err: unknown) => logger.error({ err }, 'New events not announced')),
+  };
+  const webhooks = createWebhooks({
+    engine,
+    box,
+    allowPrivate: allowPrivateWebhooks,
+    send: createSender({ allowPrivate: allowPrivateWebhooks }),
+    schedule: webhookQueue.scheduleDelivery,
+  });
 
   async function maintain(job: Job) {
     switch (job.name) {
@@ -37,7 +57,10 @@ export async function startWorkers(deps: WorkerDeps) {
         for (const { id, error } of failures) {
           logger.error({ err: error, id }, 'Could not finish a pending record');
         }
-        if (Object.values(counts).some(Boolean)) logger.info(counts, 'Sweep finished records');
+        const deliveries = await webhooks.sweep();
+        if (deliveries || Object.values(counts).some(Boolean)) {
+          logger.info({ ...counts, deliveries }, 'Sweep finished records');
+        }
         return;
       }
       case 'clean-up':
@@ -65,6 +88,12 @@ export async function startWorkers(deps: WorkerDeps) {
       async ({ data: { paymentId, merchantId, mode } }) =>
         void (await resolvePayment(engine, { merchantId, mode }, paymentId)),
       { connection, concurrency: 10 },
+    ),
+    new Worker<WebhookJob>(
+      QUEUES.webhooks,
+      async ({ data: { deliveryId } }) =>
+        void (await (deliveryId ? webhooks.deliver(deliveryId) : webhooks.dispatch())),
+      { connection, concurrency: 20 },
     ),
     new Worker(QUEUES.maintenance, maintain, { connection }),
   ];
@@ -95,7 +124,8 @@ export async function startWorkers(deps: WorkerDeps) {
   return {
     /** Finishes the jobs in progress, then stops. */
     async close() {
-      await Promise.all([...workers.map((worker) => worker.close()), timetable.close()]);
+      await Promise.all(workers.map((worker) => worker.close()));
+      await Promise.all([timetable.close(), webhookQueue.close()]);
     },
   };
 }

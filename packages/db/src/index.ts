@@ -1,5 +1,13 @@
 export { createDatabase, type Database } from './client.ts';
-export { ID_PREFIX, newApiSecret, newId, type IdKind } from './ids.ts';
+export {
+  ID_PREFIX,
+  newApiSecret,
+  newId,
+  newLinkSlug,
+  newPublicKey,
+  newWebhookSecret,
+  type IdKind,
+} from './ids.ts';
 export { hashPassword, verifyPassword } from './passwords.ts';
 export {
   forTenant,

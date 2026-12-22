@@ -16,6 +16,7 @@ const workers = await startWorkers({
   connection,
   appSecret: config.APP_SECRET,
   sendMail: createMailSender(config.SMTP_URL, config.EMAIL_FROM),
+  allowPrivateWebhooks: config.WEBHOOKS_ALLOW_PRIVATE,
   logger,
 });
 logger.info('ForgePay worker started');

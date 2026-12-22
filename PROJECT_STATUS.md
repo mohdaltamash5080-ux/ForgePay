@@ -7,24 +7,21 @@ Last updated: 22 December 2026
 | 1. Plan                              | Done, approved        |
 | 2. Foundation and authentication     | Done, approved        |
 | 3. Payment engine and ledger         | Done, approved        |
-| 4. Dashboard and hosted checkout     | Done, awaiting review |
-| 5. API keys, webhooks, payment links | Next                  |
-| 6. SDK and demo store                | Not started           |
+| 4. Dashboard and hosted checkout     | Done, approved        |
+| 5. API keys, webhooks, payment links | Done, awaiting review |
+| 6. SDK and demo store                | Next                  |
 | 7. Admin and analytics               | Not started           |
 | 8. Hardening and documentation       | Not started           |
 | 9. Deployment preparation            | Trial demo live       |
 
-## Phase 4: what works
+## Phase 5: what works
 
-- **Overview:** payment volume, success rate, successful, failed, pending and refunded totals, a volume chart, payment methods and recent transactions. It refreshes every five seconds.
-- **Transactions:** search, filters by date, status and method, and CSV export of exactly what is filtered.
-- **Transaction details:** the route the payment took, its ledger entries, and full or part refunds.
-- **Refunds and customers** pages, with what each customer has paid after refunds.
-- **Settings:** business name, checkout colour, and the websites customers may return to.
-- **Hosted checkout:** order summary, merchant branding, simulated UPI, card and net banking, waiting, success, failure and expiry states.
-- **Receipts** that print or save as PDF from the browser.
-- **Landing page** with a live example of what each test payment does.
-- **Light and dark themes,** loading, empty and error states, toasts and confirmation dialogs.
+- **API keys:** secret and public keys with permissions. Secret keys are shown once. Keys can be replaced, with the old one working for a day or a week longer, or revoked at once.
+- **Webhooks:** nine kinds of event, signed with HMAC-SHA256. Failed ones are tried up to 8 times over about 15 hours, then marked "Gave up". The dashboard shows every attempt and can send one again.
+- **Practice webhook addresses** that succeed, fail, recover or never answer, so nobody needs a server to try them.
+- **Payment links** with a fixed price, and optionally a last day and a limit on the number of payments.
+- **Public API:** payment links, webhooks and a checkout configuration route for public keys.
+- **Documentation** at `/docs`, an API reference at `/docs/api`, and `openapi.json`.
 
 ## Checks run
 
@@ -32,21 +29,34 @@ Last updated: 22 December 2026
 | -------------------------------- | ------------------------ |
 | Payment rule tests               | 7 passed                 |
 | Database tests                   | 15 passed                |
-| Payment engine tests             | 26 passed                |
-| API tests                        | 60 passed                |
-| Background job tests             | 3 passed                 |
-| Browser journeys                 | 8 passed                 |
+| Payment engine tests             | 31 passed                |
+| Webhook tests                    | 52 passed                |
+| API tests                        | 72 passed                |
+| Background job tests             | 4 passed                 |
+| Browser journeys                 | 10 passed                |
 | Lint, formatting, type check     | Clean                    |
 | Production build                 | Succeeds                 |
 | Dependency audit (high or worse) | No known vulnerabilities |
 
-The browser journeys include automated accessibility checks (WCAG 2.1 A and AA rules) on 11 pages, in light and dark, at 390 and 1280 pixels wide, and on the checkout and receipt. Automated checks find only part of all accessibility problems.
+The browser journeys include automated accessibility checks (WCAG 2.1 A and AA rules) on 16 pages, in light and dark, at 390 and 1280 pixels wide, and on the checkout, receipt, payment link page and main dialogs. Automated checks find only part of all accessibility problems.
+
+The safety rules were also removed one at a time, to confirm that a test fails without them: the payment link limit, sharing events between workers, sending each webhook once, the webhook limit, and blocking private addresses.
 
 These ran against PostgreSQL 16 and Redis 7 installed directly, in Chrome.
 
 GitHub Actions runs all of these on every push, with the services from `docker-compose.yml`. Other browsers have not been tested.
 
 ## Decisions
+
+- **The database is the record of what must be sent; Redis only wakes the worker.** If Redis loses a job, a check every 15 seconds finds it.
+- **Webhooks can arrive twice, but are never silently lost.** Receivers skip repeats by event ID. No system can promise exactly once over a network.
+- **Webhooks never reach private networks.** Addresses are checked when saved and again when connecting, using the very address that was checked. Redirects are not followed.
+- **Replacing a signing secret works at once,** with no overlap. Refused webhooks are tried again, so nothing is lost while a merchant updates their server.
+- **A new webhook does not receive old events.**
+- **A payment link's limit counts pending payments,** because they may still succeed.
+- **Visitors to a payment link cannot change a saved customer's name,** because anyone can type any email address.
+- **Public keys can only read** what every customer at the checkout already sees.
+- **The API reference is generated** from the rules that check requests. A test compares real answers with it.
 
 - **Receipts use the browser's own "Save as PDF".** A PDF made on the server would need special fonts for the rupee sign and Indian scripts.
 - **The checkout offers a list of test options instead of card fields,** so nobody can type a real card number.
@@ -70,8 +80,11 @@ GitHub Actions runs all of these on every push, with the services from `docker-c
 
 - Members can issue refunds, just as owners can. Only owners can change settings.
 - CSV exports stop after about 100,000 rows.
-- Events are saved but not delivered. Webhooks arrive in Phase 5.
-- API keys can only be created by the demo data script until Phase 5.
+- Only owners can change API keys and webhooks. Members can create payment links.
+- Webhook history is never deleted, so it grows without limit.
+- A webhook that keeps failing is not switched off by itself.
+- Payment links have one fixed price. Customers cannot choose a quantity.
+- While the free demo sleeps, webhooks wait until it wakes up.
 - Only currencies with two decimal places are supported: INR, USD, EUR and GBP.
 - Reconciliation checks every past payment on each run. That suits a demo, but a large merchant would need a date range.
 - Raw SQL is not covered by the merchant-scoped client and must filter by merchant itself.
@@ -90,22 +103,26 @@ Live at https://forgepay.vercel.app since 22 December 2026.
 
 The remaining gap in the rate limits is described in `docs/deployment.md`.
 
-## Files changed in Phase 4
+## Files changed in Phase 5
 
 New:
 
-- `apps/web/src/app/dashboard`, `apps/web/src/app/checkout`, `apps/web/src/app/test-bench.tsx`
-- `apps/web/src/components`: `dialog`, `providers`, `range-filter`, `search-box`, `status`, `theme-switch`
-- `apps/web/src/lib`: `brand`, `date-range`, `format`, `session`, `theme`, `theme-script`, `use-filters`, `use-pages`
-- `apps/api/src/modules/merchants/dashboard-routes.ts`, `apps/api/src/lib/csv.ts`, `apps/api/test/dashboard.test.ts`
-- `packages/engine/src/dashboard.ts`, `packages/engine/src/paging.ts`, `packages/contracts/src/dashboard.ts`
-- `scripts/demo-checkout.mjs`, `tests/e2e/helpers.ts`, `tests/e2e/payments.spec.ts`
+- `packages/webhooks`
+- `packages/contracts/src/developers.ts`, `packages/contracts/src/openapi.ts`, `packages/engine/src/links.ts`
+- `packages/db/prisma/migrations/20261222020000_webhook_delivery`
+- `apps/api/src/modules/developers`, `apps/api/test/developers.test.ts`
+- `apps/web/src/app/docs`, `apps/web/src/app/pay`, and `api-keys`, `webhooks` and `payment-links` in the dashboard
+- `apps/web/src/components`: `code-block`, `confirm-dialog`, `copy-value`, `merchant-mark`
+- `apps/web/src/lib`: `site`, `use-change`
+- `tests/e2e/developers.spec.ts`
 
 Changed:
 
-- `apps/web`: `next.config.ts`, `package.json`, and in `src` the home, login and account pages, `layout.tsx`, `globals.css`, `components/ui.tsx`, `lib/api.ts`
-- `apps/api/src`: `lib/crypto.ts`, `lib/idempotency.ts`, `modules/merchants/routes.ts`, `modules/v1/routes.ts`
-- `packages/engine/src`: `checkout.ts`, `index.ts`, `payments.ts`; `packages/contracts/src`: `index.ts`, `payments.ts`
-- `tests/e2e/account.spec.ts`, `package.json`, `pnpm-lock.yaml` and the docs
+- `apps/api/src`: `server.ts`, `config.ts`, `deps.ts`, `lib/errors.ts`, `lib/idempotency.ts`, `middleware/api-key.ts`, and the checkout, merchant and v1 routes
+- `apps/web`: `next.config.ts`, and in `src` the home page, checkout, dashboard menu, `components/status.tsx`, `lib/api.ts` and `lib/use-pages.ts`
+- `apps/worker/src`, `packages/jobs`, `packages/queue`, `packages/seed`
+- `packages/engine/src`: `context`, `index`, `orders`, `payments`, `present`; `packages/contracts/src`: `index`, `payments`
+- `packages/db`: `schema.prisma`, `src/ids.ts`, `src/index.ts`
+- `.env.example`, `turbo.json`, `pnpm-lock.yaml`, the tests and the docs
 
-There are no database changes in this phase.
+The database gains two columns on `webhook_deliveries`: when an attempt is due, and when it was started.

@@ -1,14 +1,16 @@
 import Link from 'next/link';
+import { CodeBlock } from '@/components/code-block';
 import { Logo } from '@/components/logo';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { buttonClass } from '@/components/ui';
+import { API_URL } from '@/lib/site';
 import { TestBench } from './test-bench';
 
 const STEPS = [
   {
     title: 'Create an order on your server',
     text: 'You send the amount. The customer’s browser never gets to choose it.',
-    code: `curl -X POST http://localhost:4000/api/v1/orders \\
+    code: `curl -X POST ${API_URL}/orders \\
   -H "Authorization: Bearer $SECRET_KEY" \\
   -H "Idempotency-Key: cart-1042" \\
   -H "Content-Type: application/json" \\
@@ -17,7 +19,7 @@ const STEPS = [
   {
     title: 'Send the customer to the checkout page',
     text: 'Start a checkout for the order and open the link you get back.',
-    code: `curl -X POST http://localhost:4000/api/v1/checkout/sessions \\
+    code: `curl -X POST ${API_URL}/checkout/sessions \\
   -H "Authorization: Bearer $SECRET_KEY" \\
   -H "Idempotency-Key: cart-1042-pay" \\
   -H "Content-Type: application/json" \\
@@ -26,7 +28,7 @@ const STEPS = [
   {
     title: 'Check the result before you ship',
     text: 'Ask from your server. An order is paid only when its status says so.',
-    code: `curl http://localhost:4000/api/v1/orders/ord_... \\
+    code: `curl ${API_URL}/orders/ord_... \\
   -H "Authorization: Bearer $SECRET_KEY"`,
   },
 ];
@@ -59,6 +61,9 @@ export default function HomePage() {
           <span className="hidden sm:block">
             <ThemeSwitch />
           </span>
+          <Link href="/docs" className={buttonClass({ variant: 'ghost', size: 'small' })}>
+            Docs
+          </Link>
           <Link href="/login" className={buttonClass({ variant: 'ghost', size: 'small' })}>
             Log in
           </Link>
@@ -95,16 +100,16 @@ export default function HomePage() {
                   </h3>
                   <p className="mt-1 text-muted">{text}</p>
                 </div>
-                <pre
-                  tabIndex={0}
-                  aria-label={`Example: ${title}`}
-                  className="overflow-x-auto rounded-md bg-[#0c1220] p-4 text-sm leading-relaxed text-[#e4e8f1]"
-                >
-                  <code>{code}</code>
-                </pre>
+                <CodeBlock label={`Example: ${title}`}>{code}</CodeBlock>
               </li>
             ))}
           </ol>
+          <Link
+            href="/docs"
+            className={buttonClass({ variant: 'secondary', className: 'justify-self-start' })}
+          >
+            Read the documentation
+          </Link>
         </section>
 
         <section className="grid gap-8 border-t border-line py-14 sm:py-20">

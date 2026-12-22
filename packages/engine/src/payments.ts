@@ -15,6 +15,7 @@ import {
   type Tx,
 } from './context.ts';
 import { postToLedger } from './ledger.ts';
+import { assertLinkAccepts } from './links.ts';
 import { assertPayable } from './orders.ts';
 import { cursorFilter, toPage } from './paging.ts';
 import { failureMessage, presentPayment } from './present.ts';
@@ -83,6 +84,7 @@ export async function payOrder(
     if (active) {
       throw new EngineError('PAYMENT_IN_PROGRESS', 'A payment for this order is in progress.');
     }
+    if (order.paymentLinkId) await assertLinkAccepts(tx, scope, order.paymentLinkId, now);
 
     const created = await tx.payment.create({
       data: {

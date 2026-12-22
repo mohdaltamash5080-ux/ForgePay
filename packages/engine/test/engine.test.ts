@@ -7,14 +7,19 @@ import {
   cancelPayment,
   createCheckoutSession,
   createOrder,
+  createPaymentLink,
   createRefund,
   getMerchantBalances,
   getOrder,
   getPayment,
+  getPaymentLink,
+  getPublicPaymentLink,
   listPayments,
   payOrder,
   reconcileMerchant,
   resolvePayment,
+  setPaymentLinkEnabled,
+  startPaymentLink,
   sweep,
   type Engine,
 } from '../src/index.ts';
@@ -417,5 +422,96 @@ describe('listing', () => {
     } while (cursor);
     expect(new Set(seen).size).toBe(7);
     expect(seen).toHaveLength(7);
+  });
+});
+
+describe('payment links', () => {
+  type Extra = { maxPayments?: number; expiresAt?: string };
+  const link = (extra: Extra = {}) =>
+    createPaymentLink(engine, shop, newId('paymentLink'), {
+      title: 'Pottery class',
+      amount: 75_000,
+      currency: 'INR',
+      ...extra,
+    });
+  const visitor = (email = 'diya@example.test', name = 'Diya') => ({ email, name });
+  const start = async (slug: string, email?: string) =>
+    (await startPaymentLink(engine, slug, visitor(email))).order;
+
+  it('makes a new order for each visitor, priced by the link', async () => {
+    const { id, slug } = await link();
+    const first = await start(slug);
+    const second = await start(slug, 'kabir@example.test');
+    expect(first).toMatchObject({
+      amount: 75_000n,
+      paymentLinkId: id,
+      description: 'Pottery class',
+    });
+    expect(second.id).not.toBe(first.id);
+    await payOrder(engine, shop, first.id, 'card_success');
+    expect(await getPaymentLink(engine, shop, id)).toMatchObject({
+      paymentsCount: 1,
+      status: 'ACTIVE',
+    });
+  });
+
+  it('never takes more payments than its limit, even at the same moment', async () => {
+    const { id, slug } = await link({ maxPayments: 3 });
+    const orders = [];
+    for (let i = 0; i < 10; i++) orders.push(await start(slug, `visitor${i}@example.test`));
+    const { ok, codes } = outcomes(
+      await Promise.allSettled(orders.map((o) => payOrder(engine, shop, o.id, 'card_success'))),
+    );
+    expect(ok).toHaveLength(3);
+    expect(codes).toEqual(Array(7).fill('PAYMENT_LINK_CLOSED'));
+    expect(await getPaymentLink(engine, shop, id)).toMatchObject({
+      paymentsCount: 3,
+      status: 'COMPLETED',
+    });
+    await expect(start(slug)).rejects.toMatchObject({ code: 'PAYMENT_LINK_CLOSED' });
+  });
+
+  it('holds a place while a payment is pending, and frees it if that fails', async () => {
+    const { slug } = await link({ maxPayments: 1 });
+    const [first, second] = [await start(slug), await start(slug, 'kabir@example.test')];
+    const slow = await payOrder(engine, shop, first.id, 'upi_timeout');
+    await expect(payOrder(engine, shop, second.id, 'card_success')).rejects.toMatchObject({
+      code: 'PAYMENT_LINK_CLOSED',
+    });
+    await cancelPayment(engine, shop, slow.id);
+    expect((await payOrder(engine, shop, second.id, 'card_success')).status).toBe('CAPTURED');
+  });
+
+  it('closes when it expires or is switched off, even for open checkouts', async () => {
+    const soon = await link({ expiresAt: new Date(Date.now() + 60_000).toISOString() });
+    const order1 = await start(soon.slug);
+    wait(61);
+    expect((await getPublicPaymentLink(engine, soon.slug)).status).toBe('EXPIRED');
+    await expect(payOrder(engine, shop, order1.id, 'card_success')).rejects.toMatchObject({
+      code: 'PAYMENT_LINK_CLOSED',
+    });
+    await expect(link({ expiresAt: '2020-01-01T00:00:00Z' })).rejects.toThrow('in the future');
+
+    const { id, slug } = await link();
+    const order2 = await start(slug);
+    await setPaymentLinkEnabled(engine, shop, id, false);
+    await expect(payOrder(engine, shop, order2.id, 'card_success')).rejects.toMatchObject({
+      code: 'PAYMENT_LINK_CLOSED',
+    });
+    await setPaymentLinkEnabled(engine, shop, id, true);
+    expect((await payOrder(engine, shop, order2.id, 'card_success')).status).toBe('CAPTURED');
+  });
+
+  it("does not let a visitor rename the merchant's existing customer", async () => {
+    await createOrder(engine, shop, newId('order'), {
+      amount: 100,
+      currency: 'INR',
+      metadata: {},
+      customer: { email: 'diya@example.test', name: 'Diya Sen' },
+    });
+    const { slug } = await link();
+    await startPaymentLink(engine, slug, visitor('diya@example.test', 'Impostor'));
+    const customers = await db.customer.findMany({ where: shop });
+    expect(customers.map((c) => c.name)).toEqual(['Diya Sen']);
   });
 });

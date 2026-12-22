@@ -104,22 +104,33 @@ test('settings change what customers see', async ({ page }) => {
   );
 });
 
-for (const theme of ['light', 'dark'] as const) {
-  for (const width of [390, 1280]) {
-    test(`every page is accessible and fits: ${theme}, ${width}px`, async ({ page }) => {
-      test.slow();
-      await page.setViewportSize({ width: 1280, height: 900 });
-      await signUp(page, 'Asha Pillai', 'Asha Books');
-      const home = page.url();
-      const checkout = await openCheckout(page, '20', 'Bookmark');
-      await checkout.getByRole('button', { name: 'Pay ₹20.00' }).click();
-      await expect(checkout.getByRole('heading', { name: 'Payment successful' })).toBeVisible();
-      await checkout.close();
+const PUBLIC = ['/', '/docs', '/docs/api', '/login', '/register', '/forgot-password'];
+const DASHBOARD = [
+  '',
+  '/payments',
+  '/refunds',
+  '/customers',
+  '/payment-links',
+  '/api-keys',
+  '/webhooks',
+  '/settings',
+];
 
-      await page.emulateMedia({ colorScheme: theme });
+for (const theme of ['light', 'dark'] as const) {
+  test(`every page is accessible and fits phone and desktop: ${theme}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await signUp(page, 'Asha Pillai', 'Asha Books');
+    const home = page.url();
+    const checkout = await openCheckout(page, '20', 'Bookmark');
+    await checkout.getByRole('button', { name: 'Pay ₹20.00' }).click();
+    await expect(checkout.getByRole('heading', { name: 'Payment successful' })).toBeVisible();
+    await checkout.close();
+    await page.emulateMedia({ colorScheme: theme });
+
+    for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 844 });
-      for (const path of ['', '/payments', '/refunds', '/customers', '/settings']) {
-        await page.goto(home + path);
+      for (const path of [...DASHBOARD.map((path) => home + path), ...PUBLIC, '/account']) {
+        await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expect(page.locator('.animate-pulse')).toHaveCount(0);
         await checkPage(page);
@@ -128,11 +139,6 @@ for (const theme of ['light', 'dark'] as const) {
       await page.getByRole('table').getByRole('link', { name: 'Asha Pillai' }).click();
       await expect(page.getByRole('region', { name: 'What happened' })).toBeVisible();
       await checkPage(page);
-      for (const path of ['/', '/account', '/login', '/register', '/forgot-password']) {
-        await page.goto(path);
-        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-        await checkPage(page);
-      }
-    });
-  }
+    }
+  });
 }

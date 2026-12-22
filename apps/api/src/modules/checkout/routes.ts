@@ -1,12 +1,21 @@
-import { payInput } from '@forgepay/contracts';
-import { cancelCheckoutPayment, getCheckout, payCheckout } from '@forgepay/engine';
+import { payInput, startPaymentLinkInput } from '@forgepay/contracts';
+import { newId } from '@forgepay/db';
+import {
+  cancelCheckoutPayment,
+  createCheckoutSession,
+  getCheckout,
+  getPublicPaymentLink,
+  payCheckout,
+  startPaymentLink,
+} from '@forgepay/engine';
 import { Router, type Request } from 'express';
 import type { Deps } from '../../deps.ts';
-import { hashToken } from '../../lib/crypto.ts';
+import { createCheckoutToken, hashToken } from '../../lib/crypto.ts';
 import { ApiError } from '../../lib/errors.ts';
 import { enforceRateLimit } from '../../lib/rate-limit.ts';
 
 const PER_IP = { name: 'checkout-ip', max: 240, windowSeconds: 60 };
+const LINK_STARTS_PER_IP = { name: 'link-start-ip', max: 30, windowSeconds: 600 };
 const PAY_PER_CHECKOUT = { name: 'checkout-pay', max: 20, windowSeconds: 600 };
 
 /**
@@ -14,7 +23,7 @@ const PAY_PER_CHECKOUT = { name: 'checkout-pay', max: 20, windowSeconds: 600 };
  * travels in a header, never in a cookie, so other sites cannot act with it.
  */
 export function checkoutRoutes(deps: Deps): Router {
-  const { engine, producer, logger } = deps;
+  const { engine, config, producer, logger } = deps;
   const router = Router();
 
   router.use(async (req, _res, next) => {
@@ -51,6 +60,21 @@ export function checkoutRoutes(deps: Deps): Router {
     const hash = tokenHash(req);
     await cancelCheckoutPayment(engine, hash);
     res.json({ data: await getCheckout(engine, hash) });
+  });
+
+  // Payment links. Anyone who has the address may open one.
+  router.get('/links/:slug', async (req, res) => {
+    res.json({ data: await getPublicPaymentLink(engine, req.params.slug) });
+  });
+
+  router.post('/links/:slug/start', async (req, res) => {
+    await enforceRateLimit(deps, LINK_STARTS_PER_IP, req.ip ?? 'unknown');
+    const customer = startPaymentLinkInput.parse(req.body);
+    const { order, scope } = await startPaymentLink(engine, req.params.slug, customer);
+    const sessionId = newId('checkoutSession');
+    const token = createCheckoutToken(config.APP_SECRET, sessionId);
+    await createCheckoutSession(engine, scope, sessionId, hashToken(token), { orderId: order.id });
+    res.status(201).json({ data: { token } });
   });
 
   return router;

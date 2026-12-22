@@ -15,6 +15,7 @@
     "@forgepay/engine": "workspace:*",
     "@forgepay/providers": "workspace:*",
     "@forgepay/queue": "workspace:*",
+    "@forgepay/webhooks": "workspace:*",
     "bullmq": "6.9.0",
     "ioredis": "6.2.0",
     "nodemailer": "11.1.0",

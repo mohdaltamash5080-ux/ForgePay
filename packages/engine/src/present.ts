@@ -24,6 +24,7 @@ export const presentOrder = (order: Order): OrderBody => ({
   receipt: order.receipt,
   description: order.description,
   customerId: order.customerId,
+  paymentLinkId: order.paymentLinkId,
   metadata: order.metadata as Record<string, string>,
   expiresAt: order.expiresAt.toISOString(),
   createdAt: order.createdAt.toISOString(),

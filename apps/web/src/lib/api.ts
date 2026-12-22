@@ -17,6 +17,8 @@ type Options = {
   idempotencyKey?: string;
   /** Set on the hosted checkout, which uses a token instead of a login. */
   checkoutToken?: string;
+  /** Which part of the API to call. Payment links need no login at all. */
+  area?: 'internal' | 'checkout';
 };
 
 /** Calls the ForgePay API and returns its data, or throws a RequestError. */
@@ -28,7 +30,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
 
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
   if (checkoutToken) headers.Authorization = `Checkout ${checkoutToken}`;
-  const area = checkoutToken ? 'checkout' : 'internal';
+  const area = options.area ?? (checkoutToken ? 'checkout' : 'internal');
 
   let response: Response;
   try {
@@ -52,3 +54,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   }
   return result.data;
 }
+
+/** For pages that anyone may open. A body makes it a POST. */
+export const visitorApi = <T>(path: string, body?: object) =>
+  api<T>(path, { area: 'checkout', ...(body && { method: 'POST', body }) });

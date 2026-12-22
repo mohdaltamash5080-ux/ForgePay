@@ -6,7 +6,7 @@ import { api } from './api';
 import { useMerchant } from './session';
 
 /** Loads a list one page at a time, for a "Show more" button. */
-export function usePages<T>(path: string) {
+export function usePages<T>(path: string, refreshEvery = 10_000) {
   const { apiBase } = useMerchant();
   const query = useInfiniteQuery({
     queryKey: ['merchant', apiBase, 'pages', path],
@@ -16,7 +16,7 @@ export function usePages<T>(path: string) {
     },
     initialPageParam: '',
     getNextPageParam: (page) => page.nextCursor,
-    refetchInterval: 10_000,
+    refetchInterval: refreshEvery,
     placeholderData: keepPreviousData,
   });
   return { ...query, items: query.data?.pages.flatMap((page) => page.items) };

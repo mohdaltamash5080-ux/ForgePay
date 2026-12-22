@@ -1,4 +1,4 @@
-import type { ErrorCode } from '@forgepay/contracts';
+import type { ErrorCode, WebhookEventType } from '@forgepay/contracts';
 import {
   forTenant,
   newId,
@@ -10,7 +10,13 @@ import {
 import type { PaymentProvider, Providers } from '@forgepay/providers';
 
 /** What the engine needs. The clock can be replaced, so tests need not wait. */
-export type Engine = { db: Database; providers: Providers; clock: () => Date };
+export type Engine = {
+  db: Database;
+  providers: Providers;
+  clock: () => Date;
+  /** Called after new events are saved, so they can be delivered without delay. */
+  onEvents?: () => void;
+};
 
 export type { TenantScope };
 
@@ -43,9 +49,22 @@ export async function inTransaction<T>(
   scope: TenantScope,
   work: (tx: Tx) => Promise<T>,
 ): Promise<T> {
+  let hasEvents = false;
   // Requests for the same payment queue up behind its lock, hence the patience.
-  return forScope(engine, scope).$transaction(work, { maxWait: 15_000, timeout: 15_000 });
+  const result = await forScope(engine, scope).$transaction(
+    async (tx) => {
+      const value = await work(tx);
+      hasEvents = withEvents.has(tx);
+      return value;
+    },
+    { maxWait: 15_000, timeout: 15_000 },
+  );
+  if (hasEvents) engine.onEvents?.();
+  return result;
 }
+
+/** Transactions that have saved at least one event. */
+const withEvents = new WeakSet<Tx>();
 
 export const providerFor = (engine: Engine, payment: { provider: PaymentProvider['id'] }) =>
   engine.providers[payment.provider];
@@ -65,23 +84,12 @@ export async function lockPayment(tx: Tx, scope: TenantScope, id: string) {
   return tx.payment.findUnique({ where: { id } });
 }
 
-export type EventType =
-  | 'payment.created'
-  | 'payment.authorised'
-  | 'payment.succeeded'
-  | 'payment.failed'
-  | 'payment.expired'
-  | 'payment.cancelled'
-  | 'refund.created'
-  | 'refund.succeeded'
-  | 'refund.failed';
-
-/** Saves an event with the change it describes. Phase 5 delivers these as webhooks. */
+/** Saves an event with the change it describes. packages/webhooks delivers it. */
 export async function recordEvent(
   tx: Tx,
   scope: TenantScope,
   now: Date,
-  type: EventType,
+  type: WebhookEventType,
   payload: object,
 ) {
   await tx.webhookEvent.create({
@@ -93,4 +101,5 @@ export async function recordEvent(
       createdAt: now,
     },
   });
+  withEvents.add(tx);
 }
