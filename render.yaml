@@ -41,6 +41,10 @@ services:
       # Free plans have no background workers, so the API runs the jobs itself.
       - key: RUN_WORKER
         value: 'true'
+      # Visitors arrive through Vercel, Cloudflare and Render's own proxies. Measured
+      # on the live site: with fewer hops, everyone would share one rate limit.
+      - key: TRUST_PROXY_HOPS
+        value: '4'
       # The website's address, for example https://forgepay.vercel.app
       - key: WEB_ORIGIN
         sync: false

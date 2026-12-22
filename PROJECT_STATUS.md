@@ -12,7 +12,7 @@ Last updated: 22 December 2026
 | 6. SDK and demo store                | Not started           |
 | 7. Admin and analytics               | Not started           |
 | 8. Hardening and documentation       | Not started           |
-| 9. Deployment preparation            | Trial demo prepared   |
+| 9. Deployment preparation            | Trial demo live       |
 
 ## Phase 4: what works
 
@@ -44,7 +44,7 @@ The browser journeys include automated accessibility checks (WCAG 2.1 A and AA r
 
 These ran against PostgreSQL 16 and Redis 7 installed directly, in Chrome.
 
-**Not yet run:** `docker compose up`, because Docker was not available in the build environment (only the file's syntax was checked), and the GitHub Actions workflow, which needs a repository. Other browsers have not been tested. Prisma's migration engine ran from its npm build of the same version, because the usual download site was blocked.
+GitHub Actions runs all of these on every push, with the services from `docker-compose.yml`. Other browsers have not been tested.
 
 ## Decisions
 
@@ -75,10 +75,12 @@ These ran against PostgreSQL 16 and Redis 7 installed directly, in Chrome.
 - Only currencies with two decimal places are supported: INR, USD, EUR and GBP.
 - Reconciliation checks every past payment on each run. That suits a demo, but a large merchant would need a date range.
 - Raw SQL is not covered by the merchant-scoped client and must filter by merchant itself.
-- `TRUST_PROXY_HOPS` must be set for the real hosting set-up in Phase 9, or IP-based limits could be tricked.
+- On the live demo, per-address rate limits can be avoided by calling the API directly. Per-account limits still apply.
 - There is no content security policy on the website yet (Phase 8).
 
-## Trial deployment (prepared, not live)
+## Trial deployment
+
+Live at https://forgepay.vercel.app since 22 December 2026.
 
 `render.yaml` and `docs/deployment.md` describe a free demo on Vercel, Render and Neon. To make that possible:
 
@@ -86,7 +88,7 @@ These ran against PostgreSQL 16 and Redis 7 installed directly, in Chrome.
 - Without `SMTP_URL`, sign-up and password reset close with a clear message instead of failing silently.
 - Demo data is allowed in production only with `ALLOW_DEMO_DATA=true`.
 
-It was rehearsed in production mode with an empty database. It has not run on the real hosts.
+The remaining gap in the rate limits is described in `docs/deployment.md`.
 
 ## Files changed in Phase 4
 

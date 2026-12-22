@@ -33,3 +33,9 @@ Render's free plan blocks the usual email ports (25, 465 and 587), so an email s
 3. Create the Render services from `render.yaml`, entering `DATABASE_URL` and `WEB_ORIGIN`.
 4. Set `API_ORIGIN` on Vercel to the API's address and deploy the website.
 5. Check that login, checkout and refunds work, and that rate limits see the visitor's real IP address. Adjust `TRUST_PROXY_HOPS` if they do not.
+
+## Visitor addresses and rate limits
+
+A request passes through Vercel, Cloudflare and Render before it reaches the API, so `TRUST_PROXY_HOPS` is 4. This was measured on the live site. Measure it again if the hosting changes.
+
+Known gap: someone who calls the Render address directly can invent a visitor address and so avoid the per-address limits. The limit of 50 login attempts per hour for each account still applies. Closing the gap needs a shared secret between the website and the API, which is planned for Phase 8.
