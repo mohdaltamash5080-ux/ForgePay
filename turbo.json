@@ -14,10 +14,10 @@
     "WEB_ORIGIN"
   ],
   "tasks": {
-    "generate": { "outputs": ["src/generated/**"] },
+    "generate": { "dependsOn": ["^generate"], "outputs": ["src/generated/**"] },
     "build": {
       "dependsOn": ["^generate", "^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "public/forgepay-sdk.tgz"]
     },
     "typecheck": { "dependsOn": ["generate", "^generate"] },
     "test": { "dependsOn": ["generate", "^generate"], "cache": false },

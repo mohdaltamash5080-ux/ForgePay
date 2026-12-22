@@ -1,6 +1,10 @@
+import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
-// Needs PostgreSQL, Redis and Mailpit running, and the database migrated.
+// The demo store test logs in with SEED_PASSWORD.
+if (existsSync('.env')) process.loadEnvFile('.env');
+
+// Needs PostgreSQL, Redis and Mailpit running, and the database migrated and seeded.
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60_000,
@@ -21,6 +25,11 @@ export default defineConfig({
     {
       command: 'pnpm --filter @forgepay/web start',
       url: 'http://localhost:3000',
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'pnpm --filter @forgepay/store start',
+      url: 'http://localhost:3001',
       reuseExistingServer: !process.env.CI,
     },
   ],

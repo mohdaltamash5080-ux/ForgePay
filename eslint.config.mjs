@@ -31,9 +31,9 @@ export default defineConfig([
     rules: { 'no-console': 'off' },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}'],
+    files: ['apps/{web,store}/**/*.{ts,tsx}'],
     plugins: { '@next/next': next, 'react-hooks': reactHooks },
-    settings: { next: { rootDir: 'apps/web' } },
+    settings: { next: { rootDir: ['apps/web', 'apps/store'] } },
     rules: {
       ...next.configs.recommended.rules,
       ...next.configs['core-web-vitals'].rules,

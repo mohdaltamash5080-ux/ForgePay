@@ -2,7 +2,7 @@
 
 A payment gateway simulator for developers. It is a portfolio project that runs on simulated money only.
 
-**Status: Phase 5 of 9 (API keys, webhooks and payment links) is complete.** Merchants can take, follow and refund simulated payments in the browser or through the API, hear about them through signed webhooks, and share payment links. The SDK, demo store and admin pages are not built yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md). There is a trial demo at https://forgepay.vercel.app.
+**Status: Phase 6 of 9 (JavaScript SDK and demo store) is complete.** Merchants can take, follow and refund simulated payments in the browser or through the API, hear about them through signed webhooks, and share payment links. A small SDK does this from JavaScript, and a separate demo store shows it all working. The admin pages are not built yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md). There is a trial demo at https://forgepay.vercel.app.
 
 ForgePay has no PCI DSS certification, RBI approval or production sign-off. Do not use it for real payments.
 
@@ -17,12 +17,13 @@ pnpm services:up     # start PostgreSQL, Redis and the Mailpit inbox in Docker
 pnpm db:generate     # generate the database client
 pnpm db:migrate      # create the tables
 pnpm db:seed         # add demo accounts and 120 past payments
-pnpm dev             # start the website, the API and the worker
+pnpm dev             # start the website, the API, the worker and the demo store
 ```
 
 | What             | Where                              |
 | ---------------- | ---------------------------------- |
 | Website          | http://localhost:3000              |
+| Demo store       | http://localhost:3001              |
 | Email inbox      | http://localhost:8025              |
 | API health check | http://localhost:4000/health/ready |
 
@@ -43,6 +44,18 @@ pnpm reconcile                     # compare payments, ledger and provider
 `pnpm demo:payment` lists every test way to pay. `pnpm reconcile` skips payments changed in the last minute.
 
 To stop, press Ctrl+C, then run `pnpm services:down`. Your data is kept.
+
+### Buy something at the demo store
+
+Open http://localhost:3001, put tea in the basket and pay. The order page shows, line by line, what the shop and ForgePay told each other. Then log in to ForgePay as `owner@chaikart.test`, refund that payment, and watch the shop find out.
+
+The store is a separate application. It uses ForgePay only through the SDK, has its own tables, and reads only its own settings:
+
+1. Its server works out the price and creates an order.
+2. ForgePay returns a checkout, and the browser goes there.
+3. The customer pays on ForgePay's page.
+4. ForgePay sends a signed webhook.
+5. The store checks the signature, the amount and the currency, and packs one parcel, even if the message arrives twice. If no message comes, it asks ForgePay itself.
 
 ### Demo accounts
 
@@ -78,6 +91,16 @@ On the **Webhooks** page, create one with the address `https://sandbox.forgepay.
 
 To receive them on your own computer, use an address such as `http://localhost:3001/webhooks`. That is allowed only while `WEBHOOKS_ALLOW_PRIVATE=true`, which is refused in production.
 
+## The JavaScript SDK
+
+`packages/sdk` is the library that other applications install. It has no dependencies. It is not on npm: building the website makes a package file, which the website then offers at `/forgepay-sdk.tgz`.
+
+```bash
+npm install https://forgepay.vercel.app/forgepay-sdk.tgz
+```
+
+See [packages/sdk/README.md](packages/sdk/README.md) for examples.
+
 ## Check the code
 
 ```bash
@@ -92,6 +115,7 @@ The browser tests cover whole journeys, plus accessibility and layout in light a
 
 ```bash
 pnpm exec playwright install chromium   # once
+pnpm db:seed        # the store test logs in as a demo account
 pnpm build
 pnpm test:e2e
 ```
@@ -102,8 +126,10 @@ Tests create and drop their own databases, named `forgepay_test_*`. They never t
 
 ```text
 apps/web              Next.js website
+apps/store            Demo tea shop that uses ForgePay through the SDK
 apps/api              Express API
 apps/worker           Background jobs: webhooks, email, expiry, sweeps, reconciliation
+packages/sdk          JavaScript library for merchants
 packages/core         Payment states, refund and ledger rules (no database)
 packages/engine       Orders, payments, refunds, ledger and reconciliation
 packages/providers    Provider interface, sandbox, and three disabled adapters
@@ -115,10 +141,9 @@ packages/contracts    Input rules and response types shared by website and API
 tests/e2e             Browser tests
 ```
 
-Folders for the SDK and demo store will be added in Phase 6.
-
 ## Common problems
 
-- **"Port is already allocated"**: another program is using 5432, 6379, 3000 or 4000. Stop it, or change the port in `docker-compose.yml` and `.env`.
+- **The demo store says settings are missing**, after an update: run `pnpm env:create` and `pnpm db:seed` again. They only add what is new.
+- **"Port is already allocated"**: another program is using 5432, 6379, 3000, 3001 or 4000. Stop it, or change the port in `docker-compose.yml` and `.env`.
 - **"Too many attempts"** while testing by hand: the rate limits are doing their job. Clear them with `docker compose exec redis redis-cli flushdb`.
 - **Password authentication failed for "forgepay"**: `.env` was recreated after the database. To start again, run `docker compose down -v` (this deletes your local data), then repeat the steps from `pnpm services:up`.

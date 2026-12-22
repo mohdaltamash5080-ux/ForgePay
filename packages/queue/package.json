@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./secret-box": "./src/secret-box.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

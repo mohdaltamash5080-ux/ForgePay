@@ -43,3 +43,15 @@ Known gap: someone who calls the Render address directly can invent a visitor ad
 ## Webhooks on the free plan
 
 Webhooks are sent by the same process as the API. While Render has it asleep, nothing is sent. Waiting deliveries are kept in the database and go out when the API wakes up.
+
+## The demo store
+
+The store is not part of the hosted demo yet. It is a normal Next.js site in `apps/store`, and needs these settings:
+
+| Setting                   | Value                                                             |
+| ------------------------- | ----------------------------------------------------------------- |
+| `FORGEPAY_URL`            | `https://forgepay.vercel.app`                                     |
+| `FORGEPAY_SECRET_KEY`     | A secret key with access to orders and payments                   |
+| `FORGEPAY_WEBHOOK_SECRET` | The signing secret of a webhook to `<store address>/api/webhooks` |
+| `STORE_URL`               | The store's own address, also listed in ForgePay's Settings       |
+| `STORE_DATABASE_URL`      | A PostgreSQL database. The store makes its own tables.            |

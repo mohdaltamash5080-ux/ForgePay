@@ -109,6 +109,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@forgepay/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@types/cookie-parser':
         specifier: 1.4.10
         version: 1.4.10(@types/express@5.0.6)
@@ -130,6 +133,64 @@ importers:
       tsx:
         specifier: 4.23.16
         version: 4.23.16
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@22.20.8)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+
+  apps/store:
+    dependencies:
+      '@fontsource-variable/archivo':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource-variable/noto-sans-devanagari':
+        specifier: 5.3.2
+        version: 5.3.2
+      '@forgepay/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      next:
+        specifier: 16.5.3
+        version: 16.5.3(@babel/core@7.29.21)(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@forgepay/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@forgepay/webhooks':
+        specifier: workspace:*
+        version: link:../../packages/webhooks
+      '@tailwindcss/postcss':
+        specifier: 4.3.5
+        version: 4.3.5
+      '@types/node':
+        specifier: 22.20.8
+        version: 22.20.8
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.3.0(@types/react@19.3.4)
+      tailwindcss:
+        specifier: 4.3.5
+        version: 4.3.5
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -179,6 +240,9 @@ importers:
         specifier: 3.7.3
         version: 3.7.3
     devDependencies:
+      '@forgepay/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5
@@ -388,6 +452,27 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/sdk:
+    devDependencies:
+      '@forgepay/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@forgepay/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      '@types/node':
+        specifier: 22.20.8
+        version: 22.20.8
+      tsup:
+        specifier: 9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.35)(tsx@4.23.16)(typescript@6.0.3)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@22.20.8)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+
   packages/seed:
     dependencies:
       '@forgepay/contracts':
@@ -402,6 +487,9 @@ importers:
       '@forgepay/providers':
         specifier: workspace:*
         version: link:../providers
+      '@forgepay/queue':
+        specifier: workspace:*
+        version: link:../queue
     devDependencies:
       tsx:
         specifier: 4.23.16
@@ -755,6 +843,12 @@ packages:
 
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
+
+  '@fontsource-variable/archivo@5.3.1':
+    resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
+
+  '@fontsource-variable/noto-sans-devanagari@5.3.2':
+    resolution: {integrity: sha512-ofAB91kO8Nxt/FbV7GPXBN/KLSC9Gi49/b13jbLMmhYeSxxK+LyAVfiYigFtm0WE0VwAuAv5UMYK5dYxvhjWCQ==}
 
   '@fontsource-variable/public-sans@5.3.1':
     resolution: {integrity: sha512-CqFfKAccDwwTjSB+8xcAyiCbOcd9V35/Jm/X01OjmAkzTX5+MO78vw09oNfX9qxYcdEf+/wTc0X0SjcEIkMXEQ==}
@@ -4739,6 +4833,10 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.13': {}
+
+  '@fontsource-variable/archivo@5.3.1': {}
+
+  '@fontsource-variable/noto-sans-devanagari@5.3.2': {}
 
   '@fontsource-variable/public-sans@5.3.1': {}
 

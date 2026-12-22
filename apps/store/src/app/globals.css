@@ -1,0 +1,54 @@
+@import 'tailwindcss';
+
+/* The colours of an Indian railway platform: station-board yellow and black,
+   bottle-green carriages, pale grey concrete. */
+@theme {
+  --font-sans: 'Archivo Variable', 'Noto Sans Devanagari Variable', system-ui, sans-serif;
+  --color-board: #ffc72c;
+  --color-ink: #17191a;
+  --color-platform: #e9eceb;
+  --color-paper: #ffffff;
+  --color-carriage: #0a4a3c;
+  --color-steel: #596063;
+  --color-rail: #c3c9c8;
+  --color-stop: #ad1d1d;
+}
+
+:root {
+  color-scheme: light;
+}
+body {
+  background: var(--color-platform);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+:focus-visible {
+  outline: 3px solid var(--color-carriage);
+  outline-offset: 2px;
+}
+.wide {
+  font-stretch: 118%;
+}
+
+/* A ticket has a row of holes where it tears off. */
+.ticket-tear {
+  border-top: 2px dashed var(--color-rail);
+  position: relative;
+}
+.ticket-tear::before,
+.ticket-tear::after {
+  content: '';
+  position: absolute;
+  top: -0.7rem;
+  width: 0.7rem;
+  height: 1.4rem;
+  background: var(--color-platform);
+}
+.ticket-tear::before {
+  left: 0;
+  border-radius: 0 0.7rem 0.7rem 0;
+}
+.ticket-tear::after {
+  right: 0;
+  border-radius: 0.7rem 0 0 0.7rem;
+}

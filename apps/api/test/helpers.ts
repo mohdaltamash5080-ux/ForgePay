@@ -3,7 +3,7 @@ import { createDatabase, newApiSecret, newId, type MemberRole } from '@forgepay/
 import { createProviders } from '@forgepay/providers';
 import { API_SCOPES } from '@forgepay/contracts';
 import { createSecretBox, type Email, type ExpiryJob } from '@forgepay/queue';
-import { createSender, createWebhooks } from '@forgepay/webhooks';
+import { createSender, createWebhooks, type Send } from '@forgepay/webhooks';
 import { prepareTestDatabase } from '@forgepay/db/testing';
 import { Redis } from 'ioredis';
 import supertest from 'supertest';
@@ -43,13 +43,24 @@ export async function createTestApp() {
   };
   const providers = createProviders(db, { timeoutMs: 0 });
   const engine = { db, providers, clock: () => new Date() };
-  const webhooks = createWebhooks({
-    engine,
-    box: createSecretBox(config.APP_SECRET),
-    allowPrivate: false,
-    send: createSender({ allowPrivate: false }),
-    schedule: async () => {}, // tests call deliver() themselves
-  });
+  const webhooksWith = (send: Send) =>
+    createWebhooks({
+      engine,
+      box: createSecretBox(config.APP_SECRET),
+      allowPrivate: false,
+      send,
+      schedule: async () => {}, // tests call deliver() themselves
+    });
+  const webhooks = webhooksWith(createSender({ allowPrivate: false }));
+  /** Webhooks that keep each request instead of sending it. */
+  function catchWebhooks() {
+    const requests: Parameters<Send>[0][] = [];
+    const send: Send = async (request) => {
+      requests.push(request);
+      return { ok: true, responseStatus: 200, responseBody: null, errorMessage: null };
+    };
+    return { requests, webhooks: webhooksWith(send) };
+  }
   const deps = { config, db, redis, engine, producer, webhooks, logger };
   const app = createApp(deps);
 
@@ -145,6 +156,7 @@ export async function createTestApp() {
     createOwner,
     addMember,
     createApiClient,
+    catchWebhooks,
     newId,
     async close() {
       await db.$disconnect();

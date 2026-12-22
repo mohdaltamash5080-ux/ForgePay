@@ -7,6 +7,7 @@ import * as examples from './examples';
 
 const SECTIONS: [string, string][] = [
   ['quickstart', 'Take a payment'],
+  ['sdk', 'JavaScript library'],
   ['keys', 'API keys'],
   ['retries', 'Retry safely'],
   ['webhooks', 'Webhooks'],
@@ -53,6 +54,28 @@ export default function GuidePage() {
           is <Code>PAID</Code>.
         </p>
         <CodeBlock label="Read an order">{examples.READ_ORDER}</CodeBlock>
+      </Section>
+
+      <Section id="sdk" title="JavaScript library">
+        <p>
+          The library does the same with less code. It retries lost connections safely, checks
+          webhook signatures and has types for TypeScript. It needs Node.js 20 or newer. It is not
+          on npm, so install it from this website:
+        </p>
+        <CodeBlock label="Install the library">{examples.INSTALL}</CodeBlock>
+        <h3 className="mt-2 font-semibold">Take a payment</h3>
+        <CodeBlock label="Take a payment with the library">{examples.SDK_PAY}</CodeBlock>
+        <h3 className="mt-2 font-semibold">Receive webhooks</h3>
+        <CodeBlock label="Receive webhooks with the library">{examples.SDK_WEBHOOK}</CodeBlock>
+        <p>
+          For web pages there is <Code>@forgepay/sdk/browser</Code>, which works with a public key.
+          The main library refuses to run in a browser, because it needs your secret key. A complete
+          shop that uses both is in the{' '}
+          <TextLink href="https://github.com/mohdaltamash5080-ux/ForgePay/tree/main/apps/store">
+            apps/store
+          </TextLink>{' '}
+          folder of the source code.
+        </p>
       </Section>
 
       <Section id="keys" title="API keys">

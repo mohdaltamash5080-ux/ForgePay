@@ -5,6 +5,8 @@ dist/
 *.tsbuildinfo
 next-env.d.ts
 packages/db/src/generated/
+# Made from packages/sdk when the website is built
+apps/web/public/forgepay-sdk.tgz
 
 .env
 .env.*

@@ -14,7 +14,8 @@ const fresh = readFileSync(resolve(root, '.env.example'), 'utf8')
   .replaceAll('replace-with-database-password', randomBytes(18).toString('hex'))
   .replace('replace-with-app-secret', randomBytes(32).toString('base64url'))
   .replace('replace-with-seed-password', randomBytes(9).toString('base64url'))
-  .replace('replace-with-demo-secret-key', `fp_test_sk_${text(40)}`);
+  .replace('replace-with-demo-secret-key', `fp_test_sk_${text(40)}`)
+  .replace('replace-with-demo-webhook-secret', `whsec_${text(40)}`);
 
 const nameOf = (line) => /^([A-Z_]+)=/.exec(line)?.[1];
 

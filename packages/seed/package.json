@@ -12,7 +12,8 @@
     "@forgepay/contracts": "workspace:*",
     "@forgepay/db": "workspace:*",
     "@forgepay/engine": "workspace:*",
-    "@forgepay/providers": "workspace:*"
+    "@forgepay/providers": "workspace:*",
+    "@forgepay/queue": "workspace:*"
   },
   "devDependencies": {
     "tsx": "4.23.16",

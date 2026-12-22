@@ -1,4 +1,41 @@
-import { API_URL } from '@/lib/site';
+import { API_URL, SITE_URL } from '@/lib/site';
+
+const isHosted = SITE_URL.startsWith('https://');
+export const INSTALL = `npm install ${SITE_URL}/forgepay-sdk.tgz`;
+
+export const SDK_PAY = `import { ForgePay } from '@forgepay/sdk';
+
+const forgepay = new ForgePay(process.env.FORGEPAY_SECRET_KEY${
+  isHosted
+    ? ''
+    : `, {
+  baseUrl: '${SITE_URL}',
+}`
+});
+
+const order = await forgepay.orders.create(
+  { amount: 49900, currency: 'INR', description: 'Masala chai, 250 g' },
+  { idempotencyKey: 'cart-1042' },
+);
+const session = await forgepay.checkoutSessions.create({
+  orderId: order.id,
+  successUrl: 'https://shop.example/thanks',
+});
+// Redirect the customer to session.url`;
+
+export const SDK_WEBHOOK = `import { readWebhook } from '@forgepay/sdk';
+
+app.post('/webhooks', express.raw({ type: 'application/json' }), async (req, res) => {
+  let event;
+  try {
+    const header = req.get('ForgePay-Signature');
+    event = readWebhook(req.body, header, process.env.FORGEPAY_WEBHOOK_SECRET);
+  } catch {
+    return res.sendStatus(400); // not from ForgePay
+  }
+  if (event.type === 'payment.succeeded') await shipOrder(event.data.orderId);
+  res.sendStatus(200);
+});`;
 
 export const CREATE_ORDER = `curl -X POST ${API_URL}/orders \\
   -H "Authorization: Bearer $FORGEPAY_SECRET_KEY" \\
