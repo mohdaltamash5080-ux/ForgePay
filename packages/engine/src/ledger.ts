@@ -3,7 +3,7 @@ import { newId, type Payment, type Refund } from '@forgepay/db';
 import { inTransaction, type Engine, type TenantScope, type Tx } from './context.ts';
 
 type Posting = {
-  kind: 'CAPTURE' | 'REFUND';
+  kind: 'CAPTURE' | 'REFUND' | 'REVERSAL';
   payment: Payment;
   refund?: Refund;
   lines: LedgerLine[];
@@ -35,7 +35,12 @@ export async function postToLedger(tx: Tx, scope: TenantScope, posting: Posting)
       kind,
       paymentId: payment.id,
       refundId: refund?.id ?? null,
-      description: refund ? `Refund ${refund.id}` : `Capture of ${payment.id}`,
+      description:
+        kind === 'REVERSAL'
+          ? `Lost dispute for ${payment.id}`
+          : refund
+            ? `Refund ${refund.id}`
+            : `Capture of ${payment.id}`,
       createdAt: now,
     },
   });

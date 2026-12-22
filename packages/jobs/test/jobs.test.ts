@@ -62,6 +62,7 @@ const start = () =>
     appSecret: SECRET,
     sendMail: async (email) => void sent.push(email),
     allowPrivateWebhooks: true,
+    timetableCheckMs: 300,
     logger: pino({ level: 'silent' }),
   });
 
@@ -146,4 +147,16 @@ describe('jobs', () => {
     await queue.close();
     server.close();
   });
+
+  it('carries on after Redis has lost everything', async () => {
+    await producerConnection.flushdb();
+    // The regular round leaves this behind, so it must be running again.
+    await vi.waitFor(
+      async () => expect(await producerConnection.get('worker:last-seen')).not.toBeNull(),
+      { timeout: 18_000, interval: 200 },
+    );
+    const email = { to: 'b@example.test', subject: 'Hello', text: 'Again' };
+    await producer.sendEmail(email);
+    await vi.waitFor(() => expect(sent.at(-1)).toEqual(email), { timeout: 10_000 });
+  }, 40_000);
 });

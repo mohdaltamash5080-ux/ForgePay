@@ -102,15 +102,17 @@ model VerificationToken {
 }
 
 model Merchant {
-  id              String         @id
-  name            String
-  status          MerchantStatus @default(ACTIVE)
-  defaultCurrency String         @default("INR")
-  brandColor      String?
-  logoUrl         String?
-  returnOrigins   String[]       @default([]) // allow-list for checkout return URLs
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  id               String         @id
+  name             String
+  status           MerchantStatus @default(ACTIVE)
+  defaultCurrency  String         @default("INR")
+  brandColor       String?
+  logoUrl          String?
+  returnOrigins    String[]       @default([]) // allow-list for checkout return URLs
+  suspendedAt      DateTime?
+  suspensionReason String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
 
   members              MerchantMember[]
   apiKeys              ApiKey[]
@@ -191,6 +193,7 @@ model AuditLog {
   @@index([merchantId, createdAt])
   @@index([actorId, createdAt])
   @@index([action, createdAt])
+  @@index([createdAt])
   @@map("audit_logs")
 }
 
@@ -373,6 +376,7 @@ model Payment {
   capturedAmount      BigInt        @default(0)
   refundedAmount      BigInt        @default(0)
   refundPendingAmount BigInt        @default(0)
+  disputedAmount      BigInt        @default(0) // held by an open dispute, or gone after a lost one
   failureCode         String?
   failureMessage      String?
   providerReference   String?
@@ -466,7 +470,7 @@ model Dispute {
   id         String        @id
   merchantId String
   mode       Mode
-  paymentId  String
+  paymentId  String        @unique // a payment can be disputed once
   amount     BigInt
   currency   String
   reason     String
@@ -477,8 +481,8 @@ model Dispute {
   merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
   payment  Payment  @relation(fields: [paymentId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
 
-  @@index([paymentId])
   @@index([merchantId, mode, status])
+  @@index([status, createdAt])
   @@map("disputes")
 }
 
@@ -488,16 +492,18 @@ model RiskFlag {
   mode       Mode
   paymentId  String?
   rule       String
-  detail     String?
+  detail     String
   status     RiskFlagStatus @default(OPEN)
+  note       String? // what the administrator found
   createdAt  DateTime       @default(now())
   resolvedAt DateTime?
 
   merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
   payment  Payment? @relation(fields: [paymentId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
 
-  @@index([paymentId])
+  @@unique([paymentId, rule])
   @@index([merchantId, mode, status])
+  @@index([status, createdAt])
   @@map("risk_flags")
 }
 

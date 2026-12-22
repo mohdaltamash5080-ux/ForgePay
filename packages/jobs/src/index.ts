@@ -1,8 +1,16 @@
-import { cleanUp, reconcileAll, resolvePayment, sweep, type Engine } from '@forgepay/engine';
+import {
+  cleanUp,
+  reconcileAll,
+  resolvePayment,
+  scanForRisk,
+  sweep,
+  type Engine,
+} from '@forgepay/engine';
 import {
   createSecretBox,
   createWebhookQueue,
   QUEUES,
+  reportWorkerAlive,
   type Email,
   type ExpiryJob,
   type SealedEmailJob,
@@ -28,11 +36,17 @@ export type WorkerDeps = {
   /** Lets webhooks reach this computer. For local development only. */
   allowPrivateWebhooks: boolean;
   logger: Logger;
+  /** How often to make sure that the timetable is still there. */
+  timetableCheckMs?: number;
 };
+
+/** Sweep, risk, clean-up and reconciliation. */
+const REGULAR_JOBS = 4;
 
 /** Starts one worker per queue, plus the timetable for regular jobs. */
 export async function startWorkers(deps: WorkerDeps) {
   const { connection, appSecret, sendMail, allowPrivateWebhooks, logger } = deps;
+  const { timetableCheckMs = 30_000 } = deps;
   const box = createSecretBox(appSecret);
   const webhookQueue = createWebhookQueue(connection);
   const engine: Engine = {
@@ -61,6 +75,13 @@ export async function startWorkers(deps: WorkerDeps) {
         if (deliveries || Object.values(counts).some(Boolean)) {
           logger.info({ ...counts, deliveries }, 'Sweep finished records');
         }
+        await reportWorkerAlive(connection, new Date());
+        return;
+      }
+      case 'risk': {
+        // Looks back further than the timetable needs, in case it was stopped.
+        const flags = await scanForRisk(engine, new Date(Date.now() - 6 * 3_600_000));
+        if (flags) logger.warn({ flags }, 'New risk flags');
         return;
       }
       case 'clean-up':
@@ -107,23 +128,40 @@ export async function startWorkers(deps: WorkerDeps) {
   // Redis holds one copy of this timetable, however many workers are running.
   const timetable = new Queue(QUEUES.maintenance, { connection });
   const template = { opts: { removeOnComplete: true, removeOnFail: { count: 100 } } };
-  await Promise.all([
-    timetable.upsertJobScheduler('sweep', { every: 15_000 }, { name: 'sweep', ...template }),
-    timetable.upsertJobScheduler(
-      'clean-up',
-      { pattern: '15 * * * *' },
-      { name: 'clean-up', ...template },
-    ),
-    timetable.upsertJobScheduler(
-      'reconcile',
-      { pattern: '30 2 * * *' },
-      { name: 'reconcile', ...template },
-    ),
-  ]);
+  const setTimetable = () =>
+    Promise.all([
+      timetable.upsertJobScheduler('sweep', { every: 15_000 }, { name: 'sweep', ...template }),
+      timetable.upsertJobScheduler('risk', { every: 60_000 }, { name: 'risk', ...template }),
+      timetable.upsertJobScheduler(
+        'clean-up',
+        { pattern: '15 * * * *' },
+        { name: 'clean-up', ...template },
+      ),
+      timetable.upsertJobScheduler(
+        'reconcile',
+        { pattern: '30 2 * * *' },
+        { name: 'reconcile', ...template },
+      ),
+    ]);
+  await setTimetable();
+
+  // Redis can lose everything in a restart, and with it the timetable. Then no
+  // payment would expire and no webhook would be tried again, so keep checking.
+  const guard = setInterval(() => {
+    void timetable
+      .getJobSchedulersCount()
+      .then(async (count) => {
+        if (count >= REGULAR_JOBS) return;
+        logger.warn({ count }, 'The timetable was lost, setting it again');
+        await setTimetable();
+      })
+      .catch((err: unknown) => logger.error({ err }, 'The timetable could not be checked'));
+  }, timetableCheckMs);
 
   return {
     /** Finishes the jobs in progress, then stops. */
     async close() {
+      clearInterval(guard);
       await Promise.all(workers.map((worker) => worker.close()));
       await Promise.all([timetable.close(), webhookQueue.close()]);
     },

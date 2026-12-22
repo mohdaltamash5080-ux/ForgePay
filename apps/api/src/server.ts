@@ -2,7 +2,13 @@ import { createDatabase } from '@forgepay/db';
 import type { Engine } from '@forgepay/engine';
 import { createProviders } from '@forgepay/providers';
 import { createMailSender, startWorkers } from '@forgepay/jobs';
-import { connectProducer, connectWorker, createProducer, createSecretBox } from '@forgepay/queue';
+import {
+  connectProducer,
+  connectWorker,
+  createMonitor,
+  createProducer,
+  createSecretBox,
+} from '@forgepay/queue';
 import { createSender, createWebhooks } from '@forgepay/webhooks';
 import { createApp } from './app.ts';
 import { loadConfig, loadLocalEnvFile } from './config.ts';
@@ -38,7 +44,9 @@ const webhooks = createWebhooks({
       .catch((err: unknown) => logger.error({ err, id }, 'Delivery not scheduled')),
 });
 
-const app = createApp({ config, db, redis, engine, producer, webhooks, logger });
+const monitor = createMonitor(redis);
+
+const app = createApp({ config, db, redis, engine, producer, webhooks, monitor, logger });
 const server = app.listen(config.PORT, (error) => {
   if (error) {
     logger.fatal({ err: error }, 'The API could not start');
@@ -74,7 +82,7 @@ function shutDown(signal: string) {
   setTimeout(() => process.exit(1), 20_000).unref();
   server.close(async () => {
     await stopBackgroundJobs?.();
-    await producer.close();
+    await Promise.all([producer.close(), monitor.close()]);
     await Promise.allSettled([db.$disconnect(), redis.quit()]);
     process.exit(0);
   });

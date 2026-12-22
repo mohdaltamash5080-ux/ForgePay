@@ -1,4 +1,5 @@
 import {
+  analyticsQuery,
   customersQuery,
   dashboardRefundInput,
   overviewQuery,
@@ -14,6 +15,7 @@ import {
   createOrder,
   createRefund,
   exportTransactions,
+  getAnalytics,
   getOverview,
   getTransaction,
   listCustomers,
@@ -49,6 +51,11 @@ export function dashboardRoutes(deps: Deps): Router {
   router.get('/overview', async (req, res) => {
     const query = overviewQuery.parse(req.query);
     res.json({ data: await getOverview(engine, scopeOf(req), query) });
+  });
+
+  router.get('/analytics', async (req, res) => {
+    const query = analyticsQuery.parse(req.query);
+    res.json({ data: await getAnalytics(engine, scopeOf(req), query) });
   });
 
   router.get('/payments', async (req, res) => {

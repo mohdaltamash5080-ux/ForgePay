@@ -15,9 +15,12 @@ import {
   getPaymentLink,
   getPublicPaymentLink,
   listPayments,
+  openDispute,
   payOrder,
   reconcileMerchant,
+  resolveDispute,
   resolvePayment,
+  scanForRisk,
   setPaymentLinkEnabled,
   startPaymentLink,
   sweep,
@@ -513,5 +516,112 @@ describe('payment links', () => {
     await startPaymentLink(engine, slug, visitor('diya@example.test', 'Impostor'));
     const customers = await db.customer.findMany({ where: shop });
     expect(customers.map((c) => c.name)).toEqual(['Diya Sen']);
+  });
+});
+
+describe('disputes', () => {
+  const dispute = (paymentId: string, amount?: number) =>
+    openDispute(engine, shop, paymentId, { reason: 'NOT_RECEIVED', amount });
+
+  it('holds the money until it is decided, and gives it back when won', async () => {
+    const payment = await paid();
+    const { id } = await dispute(payment.id, 40_000);
+    await expect(refund(payment.id, 10_000)).rejects.toMatchObject({
+      code: 'REFUND_EXCEEDS_BALANCE',
+    });
+    await refund(payment.id, 9_900);
+    await expect(refund(payment.id)).rejects.toMatchObject({ code: 'PAYMENT_NOT_REFUNDABLE' });
+    expect(await balance()).toBe(40_000n);
+    await resolveDispute(engine, id, 'WON');
+    expect(await balance()).toBe(40_000n);
+    expect((await refund(payment.id)).amount).toBe(40_000n);
+  });
+
+  it('takes the money out of the balance once when lost, and the books still agree', async () => {
+    const payment = await paid();
+    const { id } = await dispute(payment.id);
+    const { ok, codes } = outcomes(
+      await Promise.allSettled([1, 2, 3].map(() => resolveDispute(engine, id, 'LOST'))),
+    );
+    expect(ok).toHaveLength(1);
+    expect(codes).toEqual(['ALREADY_DECIDED', 'ALREADY_DECIDED']);
+    expect(await balance()).toBe(0n);
+    await expect(refund(payment.id)).rejects.toMatchObject({ code: 'PAYMENT_NOT_REFUNDABLE' });
+    await expect(dispute(payment.id)).rejects.toMatchObject({ code: 'NOT_DISPUTABLE' });
+    wait(120);
+    expect(await reconcileMerchant(engine, shop)).toMatchObject({ status: 'CLEAN', checked: 1 });
+  });
+
+  it('never gives money back twice when a refund and a dispute race', async () => {
+    for (let round = 0; round < 5; round++) {
+      const payment = await paid();
+      const { ok } = outcomes(
+        await Promise.allSettled<unknown>([refund(payment.id), dispute(payment.id)]),
+      );
+      expect(ok).toHaveLength(1);
+    }
+  });
+
+  it('refuses payments without money, and amounts that are too large', async () => {
+    const failed = await paid('card_declined');
+    await expect(dispute(failed.id)).rejects.toMatchObject({ code: 'NOT_DISPUTABLE' });
+    const payment = await paid();
+    await expect(dispute(payment.id, 49_901)).rejects.toMatchObject({ code: 'NOT_DISPUTABLE' });
+  });
+
+  it('notices a lost dispute that is missing from the ledger', async () => {
+    const payment = await paid();
+    const { id } = await dispute(payment.id);
+    await db.dispute.update({ where: { id }, data: { status: 'LOST', resolvedAt: new Date() } });
+    wait(120);
+    expect(await reconcileMerchant(engine, shop)).toMatchObject({ issues: 1 });
+    const [issue] = await db.reconciliationIssue.findMany({ where: shop });
+    expect(issue!.kind).toBe('LEDGER_DISPUTE_MISMATCH');
+  });
+});
+
+describe('risk rules', () => {
+  const flags = async () => {
+    await Promise.all([1, 2].map(() => scanForRisk(engine, new Date(Date.now() - 86_400_000))));
+    const rows = await db.riskFlag.findMany({ where: shop });
+    return rows.map((flag) => [flag.rule, flag.paymentId]);
+  };
+  async function buy(amount: number, instrument: string, email = 'a@example.test') {
+    wait(60);
+    const { id } = await createOrder(engine, shop, newId('order'), {
+      amount,
+      currency: 'INR',
+      metadata: {},
+      customer: { email },
+    });
+    return payOrder(engine, shop, id, instrument);
+  }
+
+  it('flags one customer failing again and again, once', async () => {
+    const failed = [];
+    for (let i = 0; i < 4; i++) failed.push(await buy(100, 'card_declined'));
+    for (let i = 0; i < 4; i++) await buy(100, 'card_declined', `other${i}@example.test`);
+    expect(await flags()).toEqual([]);
+    for (let i = 0; i < 3; i++) failed.push(await buy(100, 'card_declined'));
+    expect(await flags()).toEqual([['MANY_FAILURES', failed[4]!.id]]);
+  });
+
+  it('flags a payment far above the usual, once there is a usual', async () => {
+    await buy(100_000, 'card_success'); // the first payments cannot be compared
+    for (let i = 0; i < 20; i++) await buy(1_000, 'card_success');
+    expect(await flags()).toEqual([]);
+    const large = await buy(60_000, 'card_success');
+    expect(await flags()).toEqual([['LARGE_PAYMENT', large.id]]);
+  });
+
+  it('flags a day with many refunds', async () => {
+    const refunded = [];
+    for (let i = 0; i < 6; i++) {
+      const payment = await buy(1_000, 'card_success');
+      wait(1);
+      await refund(payment.id);
+      refunded.push(payment.id);
+    }
+    expect(await flags()).toEqual([['MANY_REFUNDS', refunded[4]]]);
   });
 });

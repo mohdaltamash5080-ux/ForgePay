@@ -1,15 +1,11 @@
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
+import { QUEUES } from './names.ts';
 import { createSecretBox } from './secret-box.ts';
 
+export { createMonitor, reportWorkerAlive, type Monitor } from './monitor.ts';
+export { QUEUES } from './names.ts';
 export { createSecretBox } from './secret-box.ts';
-
-export const QUEUES = {
-  email: 'email',
-  payments: 'payments',
-  webhooks: 'webhooks',
-  maintenance: 'maintenance',
-} as const;
 
 export type Email = { to: string; subject: string; text: string };
 export type SealedEmailJob = { sealed: string };

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { DisputeBody } from './admin.ts';
 import {
   PAYMENT_STATUS_FILTER,
   type OrderBody,
@@ -105,6 +106,29 @@ export const updateMerchantInput = z
   })
   .partial();
 
+export const analyticsQuery = overviewQuery;
+/** One period beside the period of the same length just before it. */
+export type Analytics = {
+  currency: string;
+  currencies: string[];
+  current: PeriodTotals;
+  previous: PeriodTotals & { from: string; to: string };
+  /** Why payments failed, most common first. */
+  failures: { code: string; message: string; count: number }[];
+  /** Successful payments by hour of the day, 0 to 23, in the viewer's time zone. */
+  hours: { hour: number; payments: number; volume: number }[];
+};
+export type PeriodTotals = {
+  volume: number;
+  successful: number;
+  failed: number;
+  successRate: number | null;
+  /** The average successful payment. Null when there are none. */
+  average: number | null;
+  refunded: number;
+  customers: number;
+};
+
 export type OverviewQuery = z.infer<typeof overviewQuery>;
 export type TransactionsQuery = z.infer<typeof transactionsQuery>;
 export type TransactionFilters = z.infer<typeof transactionsExportQuery>;
@@ -139,6 +163,7 @@ export type TransactionDetail = TransactionRow & {
   order: OrderBody;
   history: { from: string | null; to: PaymentBody['status']; cause: string; at: string }[];
   refunds: RefundBody[];
+  dispute: DisputeBody | null;
   ledger: {
     id: string;
     kind: string;

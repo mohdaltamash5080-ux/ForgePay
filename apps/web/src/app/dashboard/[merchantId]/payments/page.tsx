@@ -11,7 +11,7 @@ import { METHOD_NAMES } from '@/lib/format';
 import { useMerchant } from '@/lib/session';
 import { toQuery, useFilters } from '@/lib/use-filters';
 import { usePages } from '@/lib/use-pages';
-import { ListPanel } from '../list-panel';
+import { ListPanel } from '@/components/list-panel';
 import { TransactionTable } from '../transaction-table';
 
 const STATUSES = [

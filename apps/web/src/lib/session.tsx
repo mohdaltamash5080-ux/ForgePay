@@ -26,13 +26,22 @@ export function useMerchant(): MerchantContext {
   return context;
 }
 
-/** Loads merchant data and refreshes it every few seconds while the tab is visible. */
-export function useMerchantData<T>(path: string) {
-  const { apiBase } = useMerchant();
+/** Which part of the API the pages around here talk to. */
+export const AreaProvider = createContext<{ apiBase: string; csrfToken: string } | null>(null);
+
+export function useArea() {
+  const area = use(AreaProvider);
+  if (!area) throw new Error('useArea only works inside the dashboard or the admin pages');
+  return area;
+}
+
+/** Loads data and refreshes it every few seconds while the tab is visible. */
+export function useData<T>(path: string, refreshEvery = 5_000) {
+  const { apiBase } = useArea();
   return useQuery({
-    queryKey: ['merchant', apiBase, path],
+    queryKey: ['area', apiBase, path],
     queryFn: () => api<T>(apiBase + path),
-    refetchInterval: 5_000,
+    refetchInterval: refreshEvery,
     placeholderData: keepPreviousData,
   });
 }

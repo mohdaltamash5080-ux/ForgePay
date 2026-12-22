@@ -78,7 +78,14 @@ describe('money rules', () => {
     });
     await expect(
       db.payment.update({ where: { id: payment.id }, data: { refundPendingAmount: 49_901n } }),
-    ).rejects.toThrow(/payments_refunds_within_capture/);
+    ).rejects.toThrow(/payments_returns_within_capture/);
+    // A dispute and a refund together must not pass it either.
+    await expect(
+      db.payment.update({
+        where: { id: payment.id },
+        data: { refundPendingAmount: 20_000n, disputedAmount: 30_000n },
+      }),
+    ).rejects.toThrow(/payments_returns_within_capture/);
   });
 
   it('refuses a status that disagrees with the money totals', async () => {

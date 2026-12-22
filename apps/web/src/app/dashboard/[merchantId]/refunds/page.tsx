@@ -8,8 +8,8 @@ import { formatDateTime, formatMoney } from '@/lib/format';
 import { useMerchant } from '@/lib/session';
 import { toQuery, useFilters } from '@/lib/use-filters';
 import { usePages } from '@/lib/use-pages';
-import { ListPanel } from '../list-panel';
-import { tableClass } from '../transaction-table';
+import { ListPanel } from '@/components/list-panel';
+import { tableClass } from '@/components/table';
 
 export default function RefundsPage() {
   const { home } = useMerchant();

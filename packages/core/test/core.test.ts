@@ -35,7 +35,12 @@ describe('money rules', () => {
   });
 
   it('counts refunds in progress against what is left', () => {
-    const totals = { capturedAmount: 100n, refundedAmount: 30n, refundPendingAmount: 50n };
+    const totals = {
+      capturedAmount: 100n,
+      refundedAmount: 30n,
+      refundPendingAmount: 40n,
+      disputedAmount: 10n,
+    };
     expect(refundableAmount(totals)).toBe(20n);
     expect(statusAfterRefund(100n, 99n)).toBe('PARTIALLY_REFUNDED');
     expect(statusAfterRefund(100n, 100n)).toBe('REFUNDED');

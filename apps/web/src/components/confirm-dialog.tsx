@@ -11,6 +11,8 @@ type Props = {
   description: string;
   /** Says what will happen, e.g. "Revoke key". */
   action: string;
+  /** For actions that only help, such as switching something back on. */
+  safe?: boolean;
   pending: boolean;
   error: Error | null;
   onConfirm: () => void;
@@ -27,7 +29,7 @@ export function ConfirmDialog(props: Props) {
         <Button variant="secondary" onClick={() => onOpenChange(false)}>
           Cancel
         </Button>
-        <Button variant="danger" disabled={pending} onClick={onConfirm}>
+        <Button variant={props.safe ? 'primary' : 'danger'} disabled={pending} onClick={onConfirm}>
           {action}
         </Button>
       </div>

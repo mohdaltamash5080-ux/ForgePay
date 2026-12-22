@@ -9,12 +9,14 @@ export {
 } from './context.ts';
 export {
   exportTransactions,
+  getAnalytics,
   getOverview,
   getTransaction,
   listCustomers,
   listRefunds,
   listTransactions,
 } from './dashboard.ts';
+export { listAllDisputes, openDispute, presentDispute, resolveDispute } from './disputes.ts';
 export {
   createPaymentLink,
   getPaymentLink,
@@ -36,6 +38,14 @@ export {
   resolvePayment,
   type PaymentWithDetails,
 } from './payments.ts';
+export {
+  getMerchantForAdmin,
+  getPlatformOverview,
+  getWorkload,
+  listAuditLogs,
+  listMerchants,
+} from './platform.ts';
 export * from './present.ts';
 export { reconcileAll, reconcileMerchant } from './reconciliation.ts';
 export { createRefund, getRefund, resolveRefund } from './refunds.ts';
+export { listRiskFlags, resolveRiskFlag, scanForRisk } from './risk.ts';

@@ -105,7 +105,17 @@ export function Account() {
             <div className="grid gap-1">
               <h1 className="text-2xl font-bold tracking-tight">{data.me.user.name}</h1>
               <p className="break-all text-muted">{data.me.user.email}</p>
-              {data.me.user.platformRole === 'ADMIN' && <p>Platform administrator</p>}
+              {data.me.user.platformRole === 'ADMIN' && (
+                <p>
+                  Platform administrator.{' '}
+                  <Link
+                    href="/admin"
+                    className="font-medium text-accent underline underline-offset-4"
+                  >
+                    Open the admin pages
+                  </Link>
+                </p>
+              )}
             </div>
 
             <section className="grid gap-3">

@@ -8,7 +8,7 @@ import { StatusBadge } from '@/components/status';
 import { Button, EmptyState, PageHeader, TextLink } from '@/components/ui';
 import { useMerchant } from '@/lib/session';
 import { usePages } from '@/lib/use-pages';
-import { ListPanel } from '../list-panel';
+import { ListPanel } from '@/components/list-panel';
 import { WebhookDialog } from './webhook-form';
 
 export default function WebhooksPage() {

@@ -6,7 +6,7 @@ import { CodeBlock } from '@/components/code-block';
 import { Dialog } from '@/components/dialog';
 import { StatusBadge } from '@/components/status';
 import { Button, ErrorState, Notice, Skeleton } from '@/components/ui';
-import { useMerchant, useMerchantData } from '@/lib/session';
+import { useData, useMerchant } from '@/lib/session';
 import { useChange } from '@/lib/use-change';
 
 type Props = { deliveryId: string | null; canResend: boolean; onClose: () => void };
@@ -24,7 +24,7 @@ const pretty = (json: string) => JSON.stringify(JSON.parse(json), null, 2);
 function Detail({ id, canResend, onClose }: { id: string; canResend: boolean; onClose(): void }) {
   const { merchant } = useMerchant();
   const path = `/webhook-deliveries/${id}`;
-  const { data, error, refetch } = useMerchantData<DeliveryDetail>(path);
+  const { data, error, refetch } = useData<DeliveryDetail>(path);
   const resend = useChange<DeliveryRow>(
     () => ({ path: `${path}/resend` }),
     () => {

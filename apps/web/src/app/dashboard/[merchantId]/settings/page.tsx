@@ -16,13 +16,13 @@ import {
 } from '@/components/ui';
 import { api, RequestError } from '@/lib/api';
 import { readableOn } from '@/lib/brand';
-import { useMerchant, useMerchantData } from '@/lib/session';
+import { useData, useMerchant } from '@/lib/session';
 
 const DEFAULT_COLOR = '#4f46e5';
 
 export default function SettingsPage() {
   const { merchant } = useMerchant();
-  const { data, error, refetch } = useMerchantData<MerchantSettings>('');
+  const { data, error, refetch } = useData<MerchantSettings>('');
   return (
     <>
       <PageHeader title="Settings" />

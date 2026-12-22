@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+export * from './admin.ts';
 export * from './dashboard.ts';
 export * from './developers.ts';
 export * from './payments.ts';
@@ -35,6 +36,8 @@ export const ERROR_CODES = [
   'PAYMENT_LINK_CLOSED',
   'WEBHOOK_URL_NOT_ALLOWED',
   'LIMIT_REACHED',
+  'NOT_DISPUTABLE',
+  'ALREADY_DECIDED',
   'EMAIL_UNAVAILABLE',
   'SERVICE_UNAVAILABLE',
   'INTERNAL_ERROR',
@@ -91,15 +94,11 @@ export type ResetPasswordInput = z.infer<typeof resetPasswordInput>;
 
 // --------------------------------------------------------------- Merchants
 
-export const pageQuery = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-  cursor: z.string().max(64).optional(),
-});
-
 export type MerchantSummary = {
   id: string;
   name: string;
   status: 'ACTIVE' | 'SUSPENDED';
+  suspensionReason: string | null;
   defaultCurrency: string;
   role: 'OWNER' | 'MEMBER';
 };

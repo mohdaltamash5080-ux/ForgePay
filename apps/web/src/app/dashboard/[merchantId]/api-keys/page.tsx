@@ -9,13 +9,13 @@ import { CopyButton } from '@/components/copy-value';
 import { StatusBadge } from '@/components/status';
 import { Button, EmptyState, ErrorState, LoadingRows, PageHeader, TextLink } from '@/components/ui';
 import { formatDateTime } from '@/lib/format';
-import { useMerchant, useMerchantData } from '@/lib/session';
+import { useData, useMerchant } from '@/lib/session';
 import { useChange } from '@/lib/use-change';
 import { NewKeyDialog, ReplaceKeyDialog } from './key-dialogs';
 
 export default function ApiKeysPage() {
   const { merchant } = useMerchant();
-  const { data: keys, error, refetch } = useMerchantData<ApiKeyRow[]>('/api-keys');
+  const { data: keys, error, refetch } = useData<ApiKeyRow[]>('/api-keys');
   const [creating, setCreating] = useState(false);
   const isOwner = merchant.role === 'OWNER';
 

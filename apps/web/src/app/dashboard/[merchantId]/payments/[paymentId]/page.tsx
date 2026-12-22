@@ -5,16 +5,28 @@ import { ArrowLeft, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
+import { DISPUTE_REASONS_TEXT, DisputeBadge } from '@/components/dispute';
 import { PaymentTrack, StatusBadge } from '@/components/status';
 import { Button, ErrorState, Skeleton } from '@/components/ui';
 import { formatDateTime, formatMoney, formatTime, METHOD_NAMES } from '@/lib/format';
-import { useMerchant, useMerchantData } from '@/lib/session';
-import { tableClass } from '../../transaction-table';
+import { useData, useMerchant } from '@/lib/session';
+import { tableClass } from '@/components/table';
 import { RefundDialog } from './refund-dialog';
 
 const ACCOUNTS: Record<string, string> = {
   PROVIDER_CLEARING: 'Held by the provider',
   MERCHANT_BALANCE: 'Owed to you',
+};
+
+const LEDGER_KINDS: Record<string, string> = {
+  CAPTURE: 'Payment',
+  REFUND: 'Refund',
+  REVERSAL: 'Lost dispute',
+};
+const DISPUTE_TEXT = {
+  OPEN: 'The customer has asked their bank for this money back. It is held until the bank decides, and cannot be refunded.',
+  WON: 'The bank decided for you, so you keep the money.',
+  LOST: 'The bank decided for the customer, so the money left your balance.',
 };
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -39,7 +51,7 @@ export default function TransactionPage() {
   const { paymentId } = useParams<{ paymentId: string }>();
   const { home, merchant } = useMerchant();
   const [refunding, setRefunding] = useState(false);
-  const { data, error, refetch } = useMerchantData<TransactionDetail>(`/payments/${paymentId}`);
+  const { data, error, refetch } = useData<TransactionDetail>(`/payments/${paymentId}`);
 
   const back = (
     <Link
@@ -93,6 +105,21 @@ export default function TransactionPage() {
         {data.failure && <p className="mt-3 text-sm text-danger">{data.failure.message}</p>}
       </section>
 
+      {data.dispute && (
+        <section
+          aria-label="Dispute"
+          className="grid gap-1 rounded-lg border border-line bg-surface px-5 py-4"
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <h2 className="font-semibold">Dispute over {money(data.dispute.amount)}</h2>
+            <DisputeBadge status={data.dispute.status} />
+          </div>
+          <p className="max-w-prose text-sm">
+            {DISPUTE_REASONS_TEXT[data.dispute.reason]}. {DISPUTE_TEXT[data.dispute.status]}
+          </p>
+        </section>
+      )}
+
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Panel title="Details">
           <dl className="divide-y divide-line border-t border-line px-5 pb-2">
@@ -139,7 +166,7 @@ export default function TransactionPage() {
                   <tbody key={transaction.id} className={tableClass.body}>
                     <tr className="bg-line/30">
                       <th colSpan={3} scope="colgroup" className="px-5 py-2 text-left font-medium">
-                        {transaction.kind === 'CAPTURE' ? 'Payment' : 'Refund'},{' '}
+                        {LEDGER_KINDS[transaction.kind] ?? transaction.kind},{' '}
                         {formatDateTime(transaction.at)}
                       </th>
                     </tr>

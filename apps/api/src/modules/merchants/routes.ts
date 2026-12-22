@@ -11,6 +11,7 @@ const settings = (merchant: Merchant, role: MemberRole): MerchantSettings => ({
   id: merchant.id,
   name: merchant.name,
   status: merchant.status,
+  suspensionReason: merchant.suspensionReason,
   defaultCurrency: merchant.defaultCurrency,
   brandColor: merchant.brandColor,
   returnOrigins: merchant.returnOrigins,

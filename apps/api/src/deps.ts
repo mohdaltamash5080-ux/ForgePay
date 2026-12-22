@@ -1,6 +1,6 @@
 import type { Database } from '@forgepay/db';
 import type { Engine } from '@forgepay/engine';
-import type { Producer } from '@forgepay/queue';
+import type { Monitor, Producer } from '@forgepay/queue';
 import type { Webhooks } from '@forgepay/webhooks';
 import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
@@ -15,5 +15,6 @@ export type Deps = {
   /** Hands work to the background worker. */
   producer: Pick<Producer, 'sendEmail' | 'scheduleExpiry'>;
   webhooks: Webhooks;
+  monitor: Pick<Monitor, 'read' | 'requestReconciliation'>;
   logger: Logger;
 };

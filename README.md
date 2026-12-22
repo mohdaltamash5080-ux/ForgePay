@@ -2,7 +2,7 @@
 
 A payment gateway simulator for developers. It is a portfolio project that runs on simulated money only.
 
-**Status: Phase 6 of 9 (JavaScript SDK and demo store) is complete.** Merchants can take, follow and refund simulated payments in the browser or through the API, hear about them through signed webhooks, and share payment links. A small SDK does this from JavaScript, and a separate demo store shows it all working. The admin pages are not built yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md). There is a trial demo at https://forgepay.vercel.app.
+**Status: Phase 7 of 9 (admin pages and analytics) is complete.** Merchants can take, follow and refund simulated payments in the browser or through the API, hear about them through signed webhooks, and share payment links. A small SDK does this from JavaScript, and a separate demo store shows it all working. Platform administrators can suspend businesses, decide simulated disputes, review risk flags, read the audit log and check system health. See [PROJECT_STATUS.md](PROJECT_STATUS.md). There is a trial demo at https://forgepay.vercel.app.
 
 ForgePay has no PCI DSS certification, RBI approval or production sign-off. Do not use it for real payments.
 
@@ -56,6 +56,10 @@ The store is a separate application. It uses ForgePay only through the SDK, has 
 3. The customer pays on ForgePay's page.
 4. ForgePay sends a signed webhook.
 5. The store checks the signature, the amount and the currency, and packs one parcel, even if the message arrives twice. If no message comes, it asks ForgePay itself.
+
+### Look after the platform
+
+Log in as `admin@forgepay.test`. The demo data includes an open dispute and two risk flags to decide. Suspend Book Bazaar, log in as `owner@bookbazaar.test` in a private window to see what that business sees, then bring it back. Everything you do appears in the audit log.
 
 ### Demo accounts
 

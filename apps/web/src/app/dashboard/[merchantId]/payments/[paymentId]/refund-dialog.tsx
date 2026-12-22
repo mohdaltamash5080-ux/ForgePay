@@ -57,7 +57,7 @@ function RefundForm({ payment, onOpenChange }: Props) {
         body,
       }),
     onSuccess: async (result) => {
-      await queryClient.invalidateQueries({ queryKey: ['merchant', apiBase] });
+      await queryClient.invalidateQueries({ queryKey: ['area', apiBase] });
       if (result.status === 'FAILED') {
         toast.error('The provider rejected the refund. No money was returned.');
       } else {

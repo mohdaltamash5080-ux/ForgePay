@@ -1,4 +1,7 @@
 import type {
+  AdminDisputeRow,
+  AdminMerchantRow,
+  AdminRiskFlagRow,
   ApiKeyRow,
   DeliveryRow,
   PaymentBody,
@@ -26,6 +29,9 @@ export type StatusName =
   | ApiKeyRow['status']
   | DeliveryRow['status']
   | PaymentLinkBody['status']
+  | AdminMerchantRow['status']
+  | AdminDisputeRow['status']
+  | AdminRiskFlagRow['status']
   | 'ORDER_CREATED';
 
 export const STATUS: Record<StatusName, { label: string; tone: Tone; Icon: LucideIcon }> = {
@@ -43,6 +49,12 @@ export const STATUS: Record<StatusName, { label: string; tone: Tone; Icon: Lucid
   REVOKED: { label: 'Revoked', tone: 'neutral', Icon: Ban },
   COMPLETED: { label: 'Limit reached', tone: 'accent', Icon: Check },
   DEAD: { label: 'Gave up', tone: 'danger', Icon: CircleAlert },
+  SUSPENDED: { label: 'Suspended', tone: 'danger', Icon: Ban },
+  OPEN: { label: 'Open', tone: 'warning', Icon: CircleAlert },
+  WON: { label: 'Merchant won', tone: 'success', Icon: Check },
+  LOST: { label: 'Customer won', tone: 'neutral', Icon: X },
+  CLEARED: { label: 'Nothing wrong', tone: 'success', Icon: Check },
+  CONFIRMED: { label: 'Real problem', tone: 'danger', Icon: CircleAlert },
   REFUNDED: { label: 'Refunded', tone: 'accent', Icon: RotateCcw },
 };
 

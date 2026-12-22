@@ -120,6 +120,7 @@ export function authRoutes(deps: Deps): Router {
         id: merchant.id,
         name: merchant.name,
         status: merchant.status,
+        suspensionReason: merchant.suspensionReason,
         defaultCurrency: merchant.defaultCurrency,
         role,
       })),

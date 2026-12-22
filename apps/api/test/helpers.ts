@@ -2,7 +2,7 @@ import type { CurrentUser } from '@forgepay/contracts';
 import { createDatabase, newApiSecret, newId, type MemberRole } from '@forgepay/db';
 import { createProviders } from '@forgepay/providers';
 import { API_SCOPES } from '@forgepay/contracts';
-import { createSecretBox, type Email, type ExpiryJob } from '@forgepay/queue';
+import { createMonitor, createSecretBox, type Email, type ExpiryJob } from '@forgepay/queue';
 import { createSender, createWebhooks, type Send } from '@forgepay/webhooks';
 import { prepareTestDatabase } from '@forgepay/db/testing';
 import { Redis } from 'ioredis';
@@ -61,7 +61,8 @@ export async function createTestApp() {
     };
     return { requests, webhooks: webhooksWith(send) };
   }
-  const deps = { config, db, redis, engine, producer, webhooks, logger };
+  const monitor = createMonitor(redis);
+  const deps = { config, db, redis, engine, producer, webhooks, monitor, logger };
   const app = createApp(deps);
 
   let nextIp = 1;
@@ -112,6 +113,16 @@ export async function createTestApp() {
     return person;
   }
 
+  async function createAdmin() {
+    const person = await createOwner('Admin Shop');
+    const where = { id: person.userId };
+    await db.user.update({ where, data: { platformRole: 'ADMIN' } });
+    const send = (path: string, body: object = {}) =>
+      person.agent.post(`/api/internal/admin${path}`).set('X-CSRF-Token', person.csrf()).send(body);
+    const get = (path: string) => person.agent.get(`/api/internal/admin${path}`);
+    return { ...person, get, send };
+  }
+
   /** A merchant's server, holding a new secret key. */
   async function createApiClient(scopes: string[] = [...API_SCOPES]) {
     const merchant = await db.merchant.create({
@@ -156,9 +167,11 @@ export async function createTestApp() {
     createOwner,
     addMember,
     createApiClient,
+    createAdmin,
     catchWebhooks,
     newId,
     async close() {
+      await monitor.close();
       await db.$disconnect();
       redis.disconnect();
     },

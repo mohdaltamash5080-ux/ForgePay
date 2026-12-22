@@ -110,6 +110,7 @@ const DASHBOARD = [
   '/payments',
   '/refunds',
   '/customers',
+  '/analytics',
   '/payment-links',
   '/api-keys',
   '/webhooks',

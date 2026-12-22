@@ -8,24 +8,28 @@ const SETTLE_MS = 60_000;
 export const ISSUE_KINDS = [
   'LEDGER_CAPTURE_MISMATCH',
   'LEDGER_REFUND_MISMATCH',
+  'LEDGER_DISPUTE_MISMATCH',
   'PROVIDER_CAPTURE_MISMATCH',
   'PROVIDER_REFUND_MISMATCH',
 ] as const;
 
 type IssueKind = (typeof ISSUE_KINDS)[number];
+type LedgerSums = { captured: bigint; refunded: bigint; reversed: bigint };
 type Difference = { kind: IssueKind; expected: bigint; actual: bigint };
 
 /** Compares one payment with the ledger and with the provider's own records. */
 async function compare(
   engine: Engine,
   payment: Payment,
-  ledger: { captured: bigint; refunded: bigint },
+  ledger: LedgerSums,
+  lostToDispute: bigint,
 ): Promise<Difference[]> {
   const charge = await providerFor(engine, payment).lookup(payment.id);
   const providerCaptured = charge?.status === 'succeeded' ? charge.amount : 0n;
   const checks: [IssueKind, bigint, bigint][] = [
     ['LEDGER_CAPTURE_MISMATCH', payment.capturedAmount, ledger.captured],
     ['LEDGER_REFUND_MISMATCH', payment.refundedAmount, ledger.refunded],
+    ['LEDGER_DISPUTE_MISMATCH', lostToDispute, ledger.reversed],
     ['PROVIDER_CAPTURE_MISMATCH', payment.capturedAmount, providerCaptured],
     ['PROVIDER_REFUND_MISMATCH', payment.refundedAmount, charge?.refundedAmount ?? 0n],
   ];
@@ -58,6 +62,7 @@ export async function reconcileMerchant(engine: Engine, scope: TenantScope) {
             refundPendingAmount: 0n,
             updatedAt: { lte: new Date(startedAt.getTime() - SETTLE_MS) },
           },
+          include: { disputes: { where: { status: 'LOST' } } },
           orderBy: { id: 'asc' },
           take: PAGE,
         });
@@ -69,20 +74,22 @@ export async function reconcileMerchant(engine: Engine, scope: TenantScope) {
         const open = await tx.reconciliationIssue.findMany({
           where: { paymentId: { in: ids }, resolvedAt: null },
         });
-        const sums = new Map<string, { captured: bigint; refunded: bigint }>();
+        const sums = new Map<string, LedgerSums>();
         for (const { paymentId, kind, entries } of transactions) {
-          const sum = sums.get(paymentId!) ?? { captured: 0n, refunded: 0n };
+          const sum = sums.get(paymentId!) ?? { captured: 0n, refunded: 0n, reversed: 0n };
           const amount = entries.reduce((total, entry) => total + entry.amount, 0n);
           if (kind === 'CAPTURE') sum.captured += amount;
           if (kind === 'REFUND') sum.refunded += amount;
+          if (kind === 'REVERSAL') sum.reversed += amount;
           sums.set(paymentId!, sum);
         }
         return { payments, sums, open };
       });
 
       for (const payment of payments) {
-        const ledger = sums.get(payment.id) ?? { captured: 0n, refunded: 0n };
-        const differences = await compare(engine, payment, ledger);
+        const ledger = sums.get(payment.id) ?? { captured: 0n, refunded: 0n, reversed: 0n };
+        const lost = payment.disputes[0]?.amount ?? 0n;
+        const differences = await compare(engine, payment, ledger, lost);
         const known = open.filter((issue) => issue.paymentId === payment.id);
         checked++;
         found += differences.length;

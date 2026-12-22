@@ -9,17 +9,20 @@ Last updated: 23 December 2026
 | 3. Payment engine and ledger         | Done, approved        |
 | 4. Dashboard and hosted checkout     | Done, approved        |
 | 5. API keys, webhooks, payment links | Done, approved        |
-| 6. SDK and demo store                | Done, awaiting review |
-| 7. Admin and analytics               | Next                  |
-| 8. Hardening and documentation       | Not started           |
+| 6. SDK and demo store                | Done, approved        |
+| 7. Admin and analytics               | Done, awaiting review |
+| 8. Hardening and documentation       | Next                  |
 | 9. Deployment preparation            | Trial demo live       |
 
-## Phase 6: what works
+## Phase 7: what works
 
-- **JavaScript SDK** (`packages/sdk`): every public API call, typed for TypeScript, with no dependencies. It retries passing problems without doing anything twice, checks webhook signatures, and refuses to run in a browser with a secret key.
-- **A browser part** that opens a checkout and reads the shop's name and colour with a public key.
-- **Demo store** (`apps/store`): a tea shop with a basket, ForgePay's checkout, an order page, webhooks and refunds. It shows its own diary of every step.
-- **Documentation** for the SDK in the guide, and an installable package file on the website.
+- **Platform overview:** figures and a chart for all businesses together, the busiest ones, and what needs attention.
+- **Merchants:** search, details, and suspending with a reason that the business sees. Suspending stops payments, API keys, payment links and changes.
+- **Simulated disputes:** an administrator plays the customer's bank. The money is held while a dispute is open. If the customer wins, it leaves the business's balance through the ledger.
+- **Risk flags:** three rules run every minute: many failed payments by one customer, a payment far above the usual, and many refunds in a day. A person decides each one.
+- **Audit log:** search by person, business or kind.
+- **System health:** database, Redis, worker, job queues, webhooks, and a comparison of the payments with the ledger and the provider.
+- **Merchant analytics:** each period beside the one before it, the busiest hours, and why payments fail.
 
 ## Checks run
 
@@ -27,18 +30,18 @@ Last updated: 23 December 2026
 | -------------------------------- | ------------------------ |
 | Payment rule tests               | 7 passed                 |
 | Database tests                   | 15 passed                |
-| Payment engine tests             | 31 passed                |
+| Payment engine tests             | 39 passed                |
 | Webhook tests                    | 52 passed                |
 | SDK tests                        | 14 passed                |
 | Demo store tests                 | 8 passed                 |
-| API tests                        | 77 passed                |
-| Background job tests             | 4 passed                 |
-| Browser journeys                 | 13 passed                |
+| API tests                        | 88 passed                |
+| Background job tests             | 5 passed                 |
+| Browser journeys                 | 18 passed                |
 | Lint, formatting, type check     | Clean                    |
 | Production build                 | Succeeds                 |
 | Dependency audit (high or worse) | No known vulnerabilities |
 
-The browser journeys include automated accessibility checks (WCAG 2.1 A and AA rules) on 16 pages, in light and dark, at 390 and 1280 pixels wide, and on the checkout, receipt, payment link page, main dialogs and demo store. Automated checks find only part of all accessibility problems.
+The browser journeys include automated accessibility checks (WCAG 2.1 A and AA rules) on 23 pages, in light and dark, at 390 and 1280 pixels wide, and on the checkout, receipt, payment link page, main dialogs and demo store. Automated checks find only part of all accessibility problems.
 
 The safety rules were also removed one at a time, to confirm that a test fails without them: the payment link limit, sharing events between workers, sending each webhook once, the webhook limit, and blocking private addresses.
 
@@ -47,6 +50,12 @@ These ran against PostgreSQL 16 and Redis 7 installed directly, in Chrome.
 GitHub Actions runs all of these on every push, with the services from `docker-compose.yml`. Other browsers have not been tested.
 
 ## Decisions
+
+- **A dispute holds its amount,** so the same money can never be refunded and disputed. Refunds and the dispute lock the payment, and a database rule backs this up.
+- **A lost dispute is a ledger reversal, not a refund,** because the business did not agree to it. The payment's status stays as it was.
+- **Risk flags block nothing.** They can be wrong, so a person decides, and suspending is a separate step.
+- **Administrators cannot open a business's own dashboard.** They see figures and records, but cannot act as the business.
+- **The worker puts its timetable back if Redis loses it.** Free Redis plans keep nothing after a restart.
 
 - **The SDK's types are written by hand,** so it needs nothing else installed. A test compares each one with the API's own rules.
 - **The SDK sends the same idempotency key on every automatic retry,** and gives the key back if it still fails.
@@ -88,6 +97,10 @@ GitHub Actions runs all of these on every push, with the services from `docker-c
 - Members can issue refunds, just as owners can. Only owners can change settings.
 - CSV exports stop after about 100,000 rows.
 - Only owners can change API keys and webhooks. Members can create payment links.
+- Disputes do not send webhooks, and businesses cannot send evidence.
+- A payment can be disputed once.
+- There is no second login step (2FA) for administrators.
+- Administrators are made by the seed script or in the database, not in the browser.
 - The demo store runs only on your own computer so far. `docs/deployment.md` lists what hosting it needs.
 - The demo store has no limit on how many orders one visitor can start.
 - Webhook history is never deleted, so it grows without limit.
@@ -112,18 +125,23 @@ Live at https://forgepay.vercel.app since 22 December 2026.
 
 The remaining gap in the rate limits is described in `docs/deployment.md`.
 
-## Files changed in Phase 6
+## Files changed in Phase 7
 
 New:
 
-- `packages/sdk`, `apps/store`
-- `apps/api/test/sdk.test.ts`, `tests/e2e/store.spec.ts`
+- `packages/contracts/src/admin.ts`, and in `packages/engine/src`: `disputes.ts`, `risk.ts`, `platform.ts`
+- `packages/db/prisma/migrations/20261223000000_admin`
+- `packages/queue/src/monitor.ts`, `packages/queue/src/names.ts`, `packages/seed/src/admin.ts`
+- `apps/web/src/app/admin`, and `analytics` in the merchant dashboard
+- `apps/web/src/components`: `app-shell`, `dispute`, `figures`, `table`
+- `apps/api/test/admin.test.ts`, `tests/e2e/admin.spec.ts`
 
 Changed:
 
-- `packages/seed`, `packages/queue/package.json`, `scripts/create-env.mjs`, `.env.example`
-- `apps/web`: the guide, `lib/site.ts` and `package.json` (the build also makes the SDK package file)
-- `apps/api/test/helpers.ts`, `apps/api/package.json`
-- `playwright.config.ts`, `eslint.config.js`, `turbo.json`, `.gitignore`, `pnpm-lock.yaml` and the docs
+- `packages/engine/src`: `dashboard`, `ledger`, `reconciliation`, `index`; `packages/core/src/refund-rules.ts`
+- `packages/contracts/src`: `index`, `dashboard`; `packages/jobs`; `packages/queue/src/index.ts`; `packages/seed/src/seed.ts`
+- `apps/api/src`: `server.ts`, `deps.ts`, `lib/errors.ts`, and the admin, auth and merchant routes
+- `apps/web/src`: the dashboard frame, overview, payment page and account page; `components/status.tsx`; `lib`: `session`, `use-change`, `use-pages`. `list-panel` and `volume-chart` moved to `components`.
+- The tests and the docs
 
-ForgePay's database does not change. The store makes its own schema, `demo_store`.
+The database gains a suspension date and reason, the disputed amount of a payment, notes on risk flags, and rules for disputes.

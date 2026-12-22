@@ -12,19 +12,19 @@ import { Dialog } from '@/components/dialog';
 import { StatusBadge } from '@/components/status';
 import { Button, EmptyState, ErrorState, FilterSelect, Skeleton } from '@/components/ui';
 import { formatDateTime } from '@/lib/format';
-import { useMerchant, useMerchantData } from '@/lib/session';
+import { useData, useMerchant } from '@/lib/session';
 import { useChange } from '@/lib/use-change';
 import { toQuery, useFilters } from '@/lib/use-filters';
 import { usePages } from '@/lib/use-pages';
-import { ListPanel } from '../../list-panel';
-import { tableClass } from '../../transaction-table';
+import { ListPanel } from '@/components/list-panel';
+import { tableClass } from '@/components/table';
 import { WebhookDialog } from '../webhook-form';
 import { DeliveryDialog } from './delivery-dialog';
 
 export default function WebhookPage() {
   const { webhookId } = useParams<{ webhookId: string }>();
   const { home } = useMerchant();
-  const { data, error, refetch } = useMerchantData<WebhookBody>(`/webhooks/${webhookId}`);
+  const { data, error, refetch } = useData<WebhookBody>(`/webhooks/${webhookId}`);
   return (
     <>
       <Link

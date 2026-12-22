@@ -10,7 +10,7 @@ import { Button, EmptyState, PageHeader } from '@/components/ui';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { useChange } from '@/lib/use-change';
 import { usePages } from '@/lib/use-pages';
-import { ListPanel } from '../list-panel';
+import { ListPanel } from '@/components/list-panel';
 import { NewLinkDialog } from './new-link-dialog';
 
 export default function PaymentLinksPage() {

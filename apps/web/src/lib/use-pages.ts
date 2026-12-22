@@ -3,13 +3,13 @@
 import type { Page } from '@forgepay/contracts';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { api } from './api';
-import { useMerchant } from './session';
+import { useArea } from './session';
 
 /** Loads a list one page at a time, for a "Show more" button. */
 export function usePages<T>(path: string, refreshEvery = 10_000) {
-  const { apiBase } = useMerchant();
+  const { apiBase } = useArea();
   const query = useInfiniteQuery({
-    queryKey: ['merchant', apiBase, 'pages', path],
+    queryKey: ['area', apiBase, 'pages', path],
     queryFn: ({ pageParam }) => {
       const cursor = pageParam && `${path.includes('?') ? '&' : '?'}cursor=${pageParam}`;
       return api<Page<T>>(apiBase + path + cursor);

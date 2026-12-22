@@ -376,8 +376,8 @@ describe('merchant isolation and roles', () => {
       const page: supertest.Response = await list(
         `?limit=4${cursor && `&cursor=${cursor}`}`,
       ).expect(200);
-      for (const merchant of page.body.data) seen.add(merchant.id);
-      cursor = page.body.nextCursor;
+      for (const merchant of page.body.data.items) seen.add(merchant.id);
+      cursor = page.body.data.nextCursor;
     }
     expect(seen.size).toBe(total);
   });

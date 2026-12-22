@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { API_SCOPES } from '@forgepay/contracts';
 import { createDatabase, hashPassword, newId } from '@forgepay/db';
 import { createSecretBox } from '@forgepay/queue/secret-box';
+import { seedAdminExamples } from './admin.ts';
 import { seedPayments } from './payments.ts';
 
 const rootEnv = resolve(import.meta.dirname, '../../../.env');
@@ -139,6 +140,8 @@ if (storeOrigin && DEMO_WEBHOOK_SECRET) {
 const created =
   (await seedPayments(db, chaiKart.id, { count: 90, seed: 7, products: TEA })) +
   (await seedPayments(db, bookBazaar.id, { count: 30, seed: 11, products: BOOKS }));
+
+await seedAdminExamples(db, chaiKart.id);
 
 console.log(`Demo accounts ready. The password for all of them is SEED_PASSWORD in your .env file.
   admin@forgepay.test     platform administrator
