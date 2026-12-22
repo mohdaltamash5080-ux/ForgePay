@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { createDatabase, newId, type Database, type TenantScope } from '@forgepay/db';
 import { prepareTestDatabase } from '@forgepay/db/testing';
 import { createOrder, getPayment, payOrder, type Engine } from '@forgepay/engine';
@@ -15,7 +16,7 @@ import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startWorkers } from '../src/index.ts';
 
-const SECRET = 'a-test-secret-that-is-long-enough-1234';
+const SECRET = randomBytes(32).toString('hex');
 // Redis database 14 is reserved for these tests.
 const redisUrl = new URL(process.env.REDIS_URL ?? 'redis://localhost:6379');
 redisUrl.pathname = '/14';
