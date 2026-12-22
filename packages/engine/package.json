@@ -1,0 +1,23 @@
+{
+  "name": "@forgepay/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@forgepay/contracts": "workspace:*",
+    "@forgepay/core": "workspace:*",
+    "@forgepay/db": "workspace:*",
+    "@forgepay/providers": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2",
+    "typescript": "6.0.3"
+  }
+}

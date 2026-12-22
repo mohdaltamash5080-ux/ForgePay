@@ -1,0 +1,46 @@
+# The API and Redis for a free trial demo on Render. The database is hosted by
+# Neon and the website by Vercel. See docs/deployment.md.
+
+services:
+  - type: keyvalue
+    name: forgepay-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction # job queues must never lose entries to save memory
+    ipAllowList: []
+
+  - type: web
+    name: forgepay-api
+    runtime: node
+    plan: free
+    region: singapore
+    # Build tools are "dev" dependencies, so they are installed on purpose.
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm hosted:build
+    startCommand: pnpm hosted:start
+    healthCheckPath: /health/ready
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.22.0
+      # The direct (not "pooled") connection string from Neon.
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: forgepay-redis
+          property: connectionString
+      - key: APP_SECRET
+        generateValue: true
+      - key: SEED_PASSWORD
+        generateValue: true
+      - key: ALLOW_DEMO_DATA
+        value: 'true'
+      # Free plans have no background workers, so the API runs the jobs itself.
+      - key: RUN_WORKER
+        value: 'true'
+      # The website's address, for example https://forgepay.vercel.app
+      - key: WEB_ORIGIN
+        sync: false

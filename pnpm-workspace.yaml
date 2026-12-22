@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Only these dependencies may run install scripts.
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - esbuild
+  - prisma
+  - sharp
+
+# Security fixes for packages that others pull in. Remove once upstream updates.
+overrides:
+  # Prisma bundles a MySQL driver that ForgePay never uses (GHSA-f763-mv98-7rv9).
+  mysql2: ^3.25.0
+  # Used only by Prisma's configuration loader.
+  effect: ^3.22.1

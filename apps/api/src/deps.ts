@@ -1,0 +1,17 @@
+import type { Database } from '@forgepay/db';
+import type { Engine } from '@forgepay/engine';
+import type { Producer } from '@forgepay/queue';
+import type { Redis } from 'ioredis';
+import type { Logger } from 'pino';
+import type { Config } from './config.ts';
+
+/** Everything the app needs from outside. Tests pass in their own versions. */
+export type Deps = {
+  config: Config;
+  db: Database;
+  redis: Redis;
+  engine: Engine;
+  /** Hands work to the background worker. */
+  producer: Pick<Producer, 'sendEmail' | 'scheduleExpiry'>;
+  logger: Logger;
+};

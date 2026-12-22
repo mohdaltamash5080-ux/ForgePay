@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.next/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+packages/db/src/generated/
+
+.env
+.env.*
+!.env.example
+
+playwright-report/
+test-results/
+*.log
+.DS_Store

@@ -1,0 +1,39 @@
+# Services for local development. Ports are open to this computer only.
+name: forgepay
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: forgepay
+      POSTGRES_DB: forgepay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run "pnpm env:create" first}
+    ports: ['127.0.0.1:5432:5432']
+    volumes: ['postgres-data:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U forgepay -d forgepay']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    # noeviction: job queues must never lose entries to save memory.
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    ports: ['127.0.0.1:6379:6379']
+    volumes: ['redis-data:/data']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - '127.0.0.1:1025:1025' # receives email from the API
+      - '127.0.0.1:8025:8025' # inbox in your browser
+
+volumes:
+  postgres-data:
+  redis-data:

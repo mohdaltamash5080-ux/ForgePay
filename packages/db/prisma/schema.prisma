@@ -1,0 +1,768 @@
+// ForgePay data model.
+//
+// Conventions
+// - IDs are prefixed random strings created by the app, e.g. "pay_9fK2...".
+// - Money is a BigInt in minor units: INR 499.00 is stored as 49900.
+// - Merchant data carries merchantId + mode. Foreign keys between merchant
+//   records include both, so a record can never point at another merchant's
+//   record, or from test data to live data.
+// - Rules Prisma cannot express (checks, triggers, partial indexes) live in
+//   migrations/*_integrity_rules/migration.sql.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Mode {
+  TEST
+  LIVE
+}
+
+// ---------------------------------------------------------------- Identity
+
+enum PlatformRole {
+  USER
+  ADMIN
+}
+
+enum MerchantStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum MemberRole {
+  OWNER
+  MEMBER
+}
+
+enum TokenPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+enum ApiKeyKind {
+  PUBLIC
+  SECRET
+}
+
+model User {
+  id              String       @id
+  email           String       @unique // always lower case; enforced by a check
+  name            String
+  passwordHash    String
+  platformRole    PlatformRole @default(USER)
+  emailVerifiedAt DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  sessions    Session[]
+  tokens      VerificationToken[]
+  memberships MerchantMember[]
+  auditLogs   AuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id         String    @id
+  userId     String
+  tokenHash  String    @unique
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  id        String       @id
+  userId    String
+  purpose   TokenPurpose
+  tokenHash String       @unique
+  createdAt DateTime     @default(now())
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("verification_tokens")
+}
+
+model Merchant {
+  id              String         @id
+  name            String
+  status          MerchantStatus @default(ACTIVE)
+  defaultCurrency String         @default("INR")
+  brandColor      String?
+  logoUrl         String?
+  returnOrigins   String[]       @default([]) // allow-list for checkout return URLs
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  members              MerchantMember[]
+  apiKeys              ApiKey[]
+  customers            Customer[]
+  paymentLinks         PaymentLink[]
+  orders               Order[]
+  checkoutSessions     CheckoutSession[]
+  payments             Payment[]
+  paymentStatusChanges PaymentStatusChange[]
+  paymentAttempts      PaymentAttempt[]
+  refunds              Refund[]
+  disputes             Dispute[]
+  riskFlags            RiskFlag[]
+  ledgerAccounts       LedgerAccount[]
+  ledgerTransactions   LedgerTransaction[]
+  ledgerEntries        LedgerEntry[]
+  webhookEndpoints     WebhookEndpoint[]
+  webhookEvents        WebhookEvent[]
+  webhookDeliveries    WebhookDelivery[]
+  idempotencyRecords   IdempotencyRecord[]
+  reconciliationRuns   ReconciliationRun[]
+  reconciliationIssues ReconciliationIssue[]
+  auditLogs            AuditLog[]
+
+  @@index([status])
+  @@map("merchants")
+}
+
+model MerchantMember {
+  merchantId String
+  userId     String
+  role       MemberRole
+  createdAt  DateTime   @default(now())
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([merchantId, userId])
+  @@index([userId])
+  @@map("merchant_members")
+}
+
+model ApiKey {
+  id          String     @id
+  merchantId  String
+  mode        Mode
+  kind        ApiKeyKind
+  name        String
+  prefix      String // safe to display, e.g. "fp_test_sk_a1B2"
+  keyHash     String     @unique
+  scopes      String[]
+  createdById String
+  createdAt   DateTime   @default(now())
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+
+  @@index([merchantId, mode, createdAt])
+  @@map("api_keys")
+}
+
+model AuditLog {
+  id         String   @id
+  merchantId String?
+  actorId    String?
+  action     String // e.g. "auth.login_succeeded"
+  targetType String?
+  targetId   String?
+  ipAddress  String?
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now())
+
+  merchant Merchant? @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  actor    User?     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([merchantId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}
+
+// ----------------------------------------------------------------- Selling
+
+enum PaymentLinkStatus {
+  ACTIVE
+  DISABLED
+  EXPIRED
+}
+
+enum OrderStatus {
+  CREATED
+  PAID
+  EXPIRED
+  CANCELLED
+}
+
+enum CheckoutSessionStatus {
+  OPEN
+  COMPLETED
+  EXPIRED
+}
+
+model Customer {
+  id         String   @id
+  merchantId String
+  mode       Mode
+  email      String
+  name       String?
+  phone      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  orders   Order[]
+
+  @@unique([id, merchantId, mode])
+  @@unique([merchantId, mode, email])
+  @@index([merchantId, mode, createdAt])
+  @@map("customers")
+}
+
+model PaymentLink {
+  id          String            @id
+  merchantId  String
+  mode        Mode
+  slug        String            @unique
+  title       String
+  description String?
+  amount      BigInt
+  currency    String
+  status      PaymentLinkStatus @default(ACTIVE)
+  maxPayments Int?
+  expiresAt   DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  orders   Order[]
+
+  @@unique([id, merchantId, mode])
+  @@index([merchantId, mode, createdAt])
+  @@map("payment_links")
+}
+
+model Order {
+  id            String      @id
+  merchantId    String
+  mode          Mode
+  customerId    String?
+  paymentLinkId String?
+  receipt       String? // the merchant's own order reference
+  description   String?
+  amount        BigInt
+  currency      String
+  status        OrderStatus @default(CREATED)
+  metadata      Json        @default("{}")
+  expiresAt     DateTime
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  merchant         Merchant          @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  customer         Customer?         @relation(fields: [customerId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+  paymentLink      PaymentLink?      @relation(fields: [paymentLinkId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+  checkoutSessions CheckoutSession[]
+  payments         Payment[]
+
+  @@unique([id, merchantId, mode])
+  @@index([merchantId, mode, createdAt])
+  @@index([merchantId, mode, status])
+  @@index([customerId])
+  @@index([paymentLinkId])
+  @@map("orders")
+}
+
+model CheckoutSession {
+  id         String                @id
+  merchantId String
+  mode       Mode
+  orderId    String
+  tokenHash  String                @unique
+  successUrl String?
+  cancelUrl  String?
+  status     CheckoutSessionStatus @default(OPEN)
+  expiresAt  DateTime
+  createdAt  DateTime              @default(now())
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  order    Order    @relation(fields: [orderId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([status, expiresAt])
+  @@index([merchantId, mode, createdAt])
+  @@map("checkout_sessions")
+}
+
+// ---------------------------------------------------------- Money movement
+
+enum Provider {
+  SANDBOX
+  RAZORPAY
+  CASHFREE
+  STRIPE
+}
+
+enum PaymentMethod {
+  UPI
+  CARD
+  NETBANKING
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORISED
+  CAPTURED
+  FAILED
+  EXPIRED
+  CANCELLED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum AttemptOutcome {
+  STARTED
+  SUCCEEDED
+  FAILED
+  TIMED_OUT
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum DisputeStatus {
+  OPEN
+  WON
+  LOST
+}
+
+enum RiskFlagStatus {
+  OPEN
+  CLEARED
+  CONFIRMED
+}
+
+model Payment {
+  id                  String        @id
+  merchantId          String
+  mode                Mode
+  orderId             String
+  provider            Provider      @default(SANDBOX)
+  method              PaymentMethod
+  instrument          String // the fictional test instrument the customer chose
+  status              PaymentStatus @default(PENDING)
+  amount              BigInt
+  currency            String
+  capturedAmount      BigInt        @default(0)
+  refundedAmount      BigInt        @default(0)
+  refundPendingAmount BigInt        @default(0)
+  failureCode         String?
+  failureMessage      String?
+  providerReference   String?
+  expiresAt           DateTime
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  merchant           Merchant              @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  order              Order                 @relation(fields: [orderId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+  statusChanges      PaymentStatusChange[]
+  attempts           PaymentAttempt[]
+  refunds            Refund[]
+  disputes           Dispute[]
+  riskFlags          RiskFlag[]
+  ledgerTransactions LedgerTransaction[]
+
+  @@unique([id, merchantId, mode])
+  @@unique([provider, providerReference])
+  @@index([orderId])
+  @@index([merchantId, mode, createdAt])
+  @@index([merchantId, mode, status, createdAt])
+  @@index([status, expiresAt])
+  @@map("payments")
+}
+
+// Append-only history of every status a payment has had, and why.
+model PaymentStatusChange {
+  id         String         @id
+  merchantId String
+  mode       Mode
+  paymentId  String
+  fromStatus PaymentStatus?
+  toStatus   PaymentStatus
+  cause      String
+  sequence   Int            @default(autoincrement()) // exact order within one payment
+  createdAt  DateTime       @default(now())
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  payment  Payment  @relation(fields: [paymentId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+
+  @@index([paymentId, sequence])
+  @@map("payment_status_changes")
+}
+
+model PaymentAttempt {
+  id                String         @id
+  merchantId        String
+  mode              Mode
+  paymentId         String
+  attemptNumber     Int
+  outcome           AttemptOutcome @default(STARTED)
+  providerReference String?
+  errorCode         String?
+  startedAt         DateTime       @default(now())
+  finishedAt        DateTime?
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  payment  Payment  @relation(fields: [paymentId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+
+  @@unique([paymentId, attemptNumber])
+  @@index([merchantId, mode, startedAt])
+  @@map("payment_attempts")
+}
+
+model Refund {
+  id                String       @id
+  merchantId        String
+  mode              Mode
+  paymentId         String
+  amount            BigInt
+  currency          String
+  status            RefundStatus @default(PENDING)
+  reason            String?
+  providerReference String?
+  failureCode       String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  merchant           Merchant            @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  payment            Payment             @relation(fields: [paymentId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+  ledgerTransactions LedgerTransaction[]
+
+  @@unique([id, merchantId, mode])
+  @@index([paymentId])
+  @@index([merchantId, mode, createdAt])
+  @@index([merchantId, mode, status])
+  @@map("refunds")
+}
+
+model Dispute {
+  id         String        @id
+  merchantId String
+  mode       Mode
+  paymentId  String
+  amount     BigInt
+  currency   String
+  reason     String
+  status     DisputeStatus @default(OPEN)
+  createdAt  DateTime      @default(now())
+  resolvedAt DateTime?
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  payment  Payment  @relation(fields: [paymentId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+
+  @@index([paymentId])
+  @@index([merchantId, mode, status])
+  @@map("disputes")
+}
+
+model RiskFlag {
+  id         String         @id
+  merchantId String
+  mode       Mode
+  paymentId  String?
+  rule       String
+  detail     String?
+  status     RiskFlagStatus @default(OPEN)
+  createdAt  DateTime       @default(now())
+  resolvedAt DateTime?
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  payment  Payment? @relation(fields: [paymentId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+
+  @@index([paymentId])
+  @@index([merchantId, mode, status])
+  @@map("risk_flags")
+}
+
+// ------------------------------------------------------------------ Ledger
+
+enum LedgerAccountType {
+  PROVIDER_CLEARING // money the provider is holding for us
+  MERCHANT_BALANCE // money owed to the merchant
+}
+
+enum LedgerTransactionKind {
+  CAPTURE
+  REFUND
+  REVERSAL
+}
+
+enum LedgerDirection {
+  DEBIT
+  CREDIT
+}
+
+enum ReconciliationStatus {
+  RUNNING
+  CLEAN
+  ISSUES_FOUND
+  FAILED
+}
+
+model LedgerAccount {
+  id         String            @id
+  merchantId String
+  mode       Mode
+  type       LedgerAccountType
+  currency   String
+  createdAt  DateTime          @default(now())
+
+  merchant Merchant      @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  entries  LedgerEntry[]
+
+  // currency is part of the key so an entry must match its account's currency
+  @@unique([id, merchantId, mode, currency])
+  @@unique([merchantId, mode, type, currency])
+  @@map("ledger_accounts")
+}
+
+model LedgerTransaction {
+  id          String                @id
+  merchantId  String
+  mode        Mode
+  kind        LedgerTransactionKind
+  paymentId   String?
+  refundId    String?
+  description String
+  createdAt   DateTime              @default(now())
+
+  merchant Merchant      @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  payment  Payment?      @relation(fields: [paymentId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+  refund   Refund?       @relation(fields: [refundId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+  entries  LedgerEntry[]
+
+  @@unique([id, merchantId, mode])
+  @@index([paymentId])
+  @@index([refundId])
+  @@index([merchantId, mode, createdAt])
+  @@map("ledger_transactions")
+}
+
+model LedgerEntry {
+  id            String          @id
+  merchantId    String
+  mode          Mode
+  transactionId String
+  accountId     String
+  direction     LedgerDirection
+  amount        BigInt
+  currency      String
+  createdAt     DateTime        @default(now())
+
+  merchant    Merchant          @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  transaction LedgerTransaction @relation(fields: [transactionId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+  account     LedgerAccount     @relation(fields: [accountId, merchantId, mode, currency], references: [id, merchantId, mode, currency], onDelete: Restrict)
+
+  @@index([transactionId])
+  @@index([accountId, createdAt])
+  @@map("ledger_entries")
+}
+
+model ReconciliationRun {
+  id              String               @id
+  merchantId      String
+  mode            Mode
+  status          ReconciliationStatus @default(RUNNING)
+  paymentsChecked Int                  @default(0)
+  startedAt       DateTime             @default(now())
+  finishedAt      DateTime?
+
+  merchant Merchant              @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  issues   ReconciliationIssue[]
+
+  @@unique([id, merchantId, mode])
+  @@index([merchantId, mode, startedAt])
+  @@map("reconciliation_runs")
+}
+
+model ReconciliationIssue {
+  id             String    @id
+  merchantId     String
+  mode           Mode
+  runId          String
+  paymentId      String?
+  kind           String
+  expectedAmount BigInt?
+  actualAmount   BigInt?
+  resolution     String?
+  createdAt      DateTime  @default(now())
+  resolvedAt     DateTime?
+
+  merchant Merchant          @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  run      ReconciliationRun @relation(fields: [runId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+
+  @@index([runId])
+  @@index([merchantId, mode, resolvedAt])
+  @@map("reconciliation_issues")
+}
+
+// --------------------------------------------------- Webhooks and retries
+
+enum DeliveryStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  DEAD
+}
+
+enum IdempotencyStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+model WebhookEndpoint {
+  id              String    @id
+  merchantId      String
+  mode            Mode
+  url             String
+  encryptedSecret String // needed to sign, so encrypted rather than hashed
+  events          String[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  disabledAt      DateTime?
+
+  merchant   Merchant          @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  deliveries WebhookDelivery[]
+
+  @@unique([id, merchantId, mode])
+  @@index([merchantId, mode, createdAt])
+  @@map("webhook_endpoints")
+}
+
+// Saved in the same transaction as the payment change (the "outbox").
+model WebhookEvent {
+  id           String    @id
+  merchantId   String
+  mode         Mode
+  type         String // e.g. "payment.succeeded"
+  payload      Json
+  createdAt    DateTime  @default(now())
+  dispatchedAt DateTime?
+
+  merchant   Merchant          @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  deliveries WebhookDelivery[]
+
+  @@unique([id, merchantId, mode])
+  @@index([merchantId, mode, createdAt])
+  @@index([dispatchedAt, createdAt])
+  @@map("webhook_events")
+}
+
+model WebhookDelivery {
+  id             String         @id
+  merchantId     String
+  mode           Mode
+  eventId        String
+  endpointId     String
+  attemptNumber  Int
+  status         DeliveryStatus @default(PENDING)
+  responseStatus Int?
+  responseBody   String? // truncated before saving
+  errorMessage   String?
+  durationMs     Int?
+  createdAt      DateTime       @default(now())
+  finishedAt     DateTime?
+
+  merchant Merchant        @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  event    WebhookEvent    @relation(fields: [eventId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+  endpoint WebhookEndpoint @relation(fields: [endpointId, merchantId, mode], references: [id, merchantId, mode], onDelete: Restrict)
+
+  @@unique([eventId, endpointId, attemptNumber])
+  @@index([endpointId, createdAt])
+  @@index([merchantId, mode, status])
+  @@map("webhook_deliveries")
+}
+
+model IdempotencyRecord {
+  id             String            @id
+  merchantId     String
+  mode           Mode
+  endpoint       String // e.g. "POST /api/v1/orders"
+  key            String
+  requestHash    String
+  resourceId     String // chosen up front, so a retry after a crash reuses it
+  lockedUntil    DateTime // a crashed request's lock runs out at this time
+  status         IdempotencyStatus @default(IN_PROGRESS)
+  responseStatus Int?
+  responseBody   Json?
+  createdAt      DateTime          @default(now())
+  expiresAt      DateTime
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+
+  @@unique([merchantId, mode, endpoint, key])
+  @@index([expiresAt])
+  @@map("idempotency_records")
+}
+
+// ------------------------------------------------------- Sandbox provider
+//
+// The simulated payment company's own books. Only SandboxProvider writes here.
+// Keeping them apart from ForgePay's records is what makes reconciliation real:
+// two independent records of the same money can be compared.
+
+enum SandboxChargeStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+model SandboxCharge {
+  paymentId      String              @id
+  reference      String              @unique
+  instrument     String?
+  amount         BigInt
+  currency       String
+  status         SandboxChargeStatus
+  settlesAt      DateTime?
+  failureCode    String?
+  refundedAmount BigInt              @default(0)
+  createdAt      DateTime            @default(now())
+
+  refunds SandboxRefund[]
+
+  @@map("sandbox_charges")
+}
+
+model SandboxRefund {
+  refundId    String   @id
+  reference   String   @unique
+  paymentId   String
+  amount      BigInt
+  succeeded   Boolean
+  failureCode String?
+  createdAt   DateTime @default(now())
+
+  charge SandboxCharge @relation(fields: [paymentId], references: [paymentId], onDelete: Restrict)
+
+  @@index([paymentId])
+  @@map("sandbox_refunds")
+}

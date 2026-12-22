@@ -1,0 +1,59 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f7f8fa, #0c1220);
+  --surface: light-dark(#ffffff, #131b2c);
+  --line: light-dark(#d9dde5, #2a3449);
+  --ink: light-dark(#0c1220, #f3f5f9);
+  --muted: light-dark(#566074, #9ba6ba);
+  --accent: light-dark(#4f46e5, #818cf8);
+  --accent-hover: light-dark(#4338ca, #a5b0fb);
+  --on-accent: light-dark(#ffffff, #0c1220);
+  --danger: light-dark(#b42318, #ff9b90);
+  --success: light-dark(#0b6b45, #6fd3a5);
+  --warning: light-dark(#8a5300, #f0be6a);
+  --warning-tint: light-dark(#fdecc4, #3a3018);
+}
+
+/* The visitor's choice wins; without one, the system setting applies. */
+[data-theme='light'] {
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Public Sans Variable', system-ui, sans-serif;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media print {
+  :root {
+    color-scheme: light !important;
+    --page: #ffffff;
+  }
+}

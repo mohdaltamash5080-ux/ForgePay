@@ -1,0 +1,94 @@
+import type { Engine, TenantScope } from './context.ts';
+import { resolvePayment } from './payments.ts';
+import { resolveRefund } from './refunds.ts';
+
+const PAGE = 100;
+/** Leaves brand-new work to the request that is still handling it. */
+const GRACE_MS = 10_000;
+
+export type SweepResult = {
+  payments: number;
+  refunds: number;
+  orders: number;
+  sessions: number;
+  failures: { id: string; error: unknown }[];
+};
+
+type Unfinished = TenantScope & { id: string };
+
+/** Visits every unfinished record in pages. One bad record does not stop the rest. */
+async function visitAll(
+  load: (afterId: string) => Promise<Unfinished[]>,
+  visit: (scope: TenantScope, id: string) => Promise<{ status: string }>,
+  failures: SweepResult['failures'],
+): Promise<number> {
+  let finished = 0;
+  let afterId = '';
+  for (;;) {
+    const rows = await load(afterId);
+    for (const { id, merchantId, mode } of rows) {
+      try {
+        const { status } = await visit({ merchantId, mode }, id);
+        if (status !== 'PENDING') finished++;
+      } catch (error) {
+        failures.push({ id, error });
+      }
+    }
+    if (rows.length < PAGE) return finished;
+    afterId = rows.at(-1)!.id;
+  }
+}
+
+/**
+ * The safety net. Finishes anything left behind by a crash, a provider timeout
+ * or a lost job. It is safe to run at any time, in several workers at once.
+ */
+export async function sweep(engine: Engine): Promise<SweepResult> {
+  const { db } = engine;
+  const now = engine.clock();
+  const createdAt = { lte: new Date(now.getTime() - GRACE_MS) };
+  const failures: SweepResult['failures'] = [];
+  const page = (afterId: string) => ({
+    where: { status: 'PENDING' as const, createdAt, id: { gt: afterId } },
+    select: { id: true, merchantId: true, mode: true },
+    orderBy: { id: 'asc' as const },
+    take: PAGE,
+  });
+
+  const payments = await visitAll(
+    (afterId) => db.payment.findMany(page(afterId)),
+    (scope, id) => resolvePayment(engine, scope, id),
+    failures,
+  );
+  const refunds = await visitAll(
+    (afterId) => db.refund.findMany(page(afterId)),
+    (scope, id) => resolveRefund(engine, scope, id),
+    failures,
+  );
+
+  const sessions = await db.checkoutSession.updateMany({
+    where: { status: 'OPEN', expiresAt: { lte: now } },
+    data: { status: 'EXPIRED' },
+  });
+  // An order waits for its pending payment, which may still succeed. The update
+  // locks each row and re-checks, so an order paid meanwhile is left alone.
+  const orders = await db.$executeRaw`
+    UPDATE orders SET status = 'EXPIRED', "updatedAt" = ${now}
+    WHERE status = 'CREATED' AND "expiresAt" <= ${now} AND NOT EXISTS (
+      SELECT 1 FROM payments
+      WHERE payments."orderId" = orders.id AND payments.status IN ('PENDING', 'AUTHORISED')
+    )`;
+  return { payments, refunds, orders, sessions: sessions.count, failures };
+}
+
+/** Deletes records that have served their purpose. */
+export async function cleanUp({ db, clock }: Engine) {
+  const now = clock();
+  const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
+  const [idempotency, sessions, tokens] = await db.$transaction([
+    db.idempotencyRecord.deleteMany({ where: { expiresAt: { lte: now } } }),
+    db.session.deleteMany({ where: { expiresAt: { lte: weekAgo } } }),
+    db.verificationToken.deleteMany({ where: { expiresAt: { lte: weekAgo } } }),
+  ]);
+  return { idempotency: idempotency.count, sessions: sessions.count, tokens: tokens.count };
+}

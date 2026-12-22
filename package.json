@@ -1,0 +1,45 @@
+{
+  "name": "forgepay",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "env:create": "node scripts/create-env.mjs",
+    "services:up": "docker compose up -d --wait",
+    "services:down": "docker compose down",
+    "db:generate": "pnpm --filter @forgepay/db generate",
+    "db:migrate": "pnpm --filter @forgepay/db migrate",
+    "db:seed": "pnpm --filter @forgepay/seed seed",
+    "demo:payment": "node scripts/demo-payment.mjs",
+    "reconcile": "pnpm --filter @forgepay/worker reconcile",
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test --concurrency=1",
+    "test:e2e": "playwright test",
+    "audit:deps": "pnpm audit --audit-level high",
+    "demo:checkout": "node scripts/demo-checkout.mjs",
+    "hosted:build": "pnpm db:generate && pnpm --filter @forgepay/api build",
+    "hosted:start": "pnpm db:migrate && pnpm db:seed && pnpm --filter @forgepay/api start"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
+    "@next/eslint-plugin-next": "16.5.3",
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "prettier": "3.10.3",
+    "turbo": "2.11.17",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0"
+  }
+}

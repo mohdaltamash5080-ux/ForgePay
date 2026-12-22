@@ -1,0 +1,26 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalEnv": ["NODE_ENV"],
+  "globalPassThroughEnv": [
+    "API_ORIGIN",
+    "APP_SECRET",
+    "DATABASE_URL",
+    "DEMO_SECRET_KEY",
+    "PRISMA_*",
+    "REDIS_URL",
+    "SEED_PASSWORD",
+    "SMTP_URL",
+    "EMAIL_FROM",
+    "WEB_ORIGIN"
+  ],
+  "tasks": {
+    "generate": { "outputs": ["src/generated/**"] },
+    "build": {
+      "dependsOn": ["^generate", "^build"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+    },
+    "typecheck": { "dependsOn": ["generate", "^generate"] },
+    "test": { "dependsOn": ["generate", "^generate"], "cache": false },
+    "dev": { "dependsOn": ["^generate"], "cache": false, "persistent": true }
+  }
+}

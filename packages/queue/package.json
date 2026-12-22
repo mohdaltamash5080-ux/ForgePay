@@ -1,0 +1,19 @@
+{
+  "name": "@forgepay/queue",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "bullmq": "6.9.0",
+    "ioredis": "6.2.0"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}
