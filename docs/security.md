@@ -39,6 +39,7 @@ These were found and fixed in Phase 8:
 6. **Webhook history was kept for ever.** It is deleted after 90 days.
 7. **An administrator's login lasted up to 30 days.** It lasts 12 hours for the admin pages.
 8. **A dependency had a critical warning** (`proxy-addr`, GHSA-jqcg-44mw-7w3h), published during this phase. ForgePay does not use the affected part, and was updated the same day.
+9. **A form could put a password in the page's address.** If someone pressed the button before a slow page was ready, the browser sent the form by itself. Buttons now wait for the page, and forms never use the address. A failed test on WebKit led to this one.
 
 ## What is not protected
 

@@ -109,7 +109,7 @@ function PasswordForm({ me, onClose, onDone }: Omit<DialogProps, 'open'>) {
     await onDone();
   });
   return (
-    <form onSubmit={onSubmit} noValidate className="grid gap-4">
+    <form method="post" onSubmit={onSubmit} noValidate className="grid gap-4">
       {error && !Object.keys(fields).length && <Notice tone="danger">{error.message}</Notice>}
       <Field
         name="currentPassword"
@@ -152,7 +152,7 @@ function SwitchOffForm({ me, onClose, onDone }: Omit<DialogProps, 'open'>) {
     await onDone();
   });
   return (
-    <form onSubmit={onSubmit} noValidate className="grid gap-4">
+    <form method="post" onSubmit={onSubmit} noValidate className="grid gap-4">
       {error && !Object.keys(fields).length && <Notice tone="danger">{error.message}</Notice>}
       <Field
         name="password"
@@ -201,7 +201,13 @@ function SetUp({ me, onClose, onDone }: Omit<DialogProps, 'open'>) {
   const { onSubmit, pending, error, fields } = setup ? confirm : start;
   return (
     // The key gives the second step a fresh form.
-    <form key={setup ? 'code' : 'password'} onSubmit={onSubmit} noValidate className="grid gap-4">
+    <form
+      method="post"
+      key={setup ? 'code' : 'password'}
+      onSubmit={onSubmit}
+      noValidate
+      className="grid gap-4"
+    >
       {error && !Object.keys(fields).length && <Notice tone="danger">{error.message}</Notice>}
       {setup ? (
         <>

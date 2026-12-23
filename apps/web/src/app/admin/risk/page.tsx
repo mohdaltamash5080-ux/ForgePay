@@ -134,7 +134,7 @@ function Review({ flag, onClose }: { flag: AdminRiskFlagRow | null; onClose: () 
       title="What did you find?"
       description="This only records your decision. To stop a business, suspend it on its own page."
     >
-      <form onSubmit={submit} noValidate className="grid gap-4">
+      <form method="post" onSubmit={submit} noValidate className="grid gap-4">
         {decide.error && !fields.note && <Notice tone="danger">{decide.error.message}</Notice>}
         <Field name="note" label="Your note" maxLength={300} error={fields.note} />
         <div className="grid gap-2 sm:grid-cols-2">

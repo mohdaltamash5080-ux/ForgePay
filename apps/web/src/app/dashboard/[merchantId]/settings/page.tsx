@@ -66,6 +66,7 @@ function SettingsForm({ settings }: { settings: MerchantSettings }) {
 
   return (
     <form
+      method="post"
       onSubmit={submit}
       noValidate
       className="grid max-w-2xl gap-6 rounded-lg border border-line bg-surface p-5 sm:p-6"

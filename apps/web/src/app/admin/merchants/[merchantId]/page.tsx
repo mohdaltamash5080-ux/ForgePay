@@ -164,7 +164,7 @@ function SuspendDialog({ merchant: { id, name }, open, onClose }: SuspendProps) 
       title={`Suspend ${name}?`}
       description="It cannot take payments or change anything until you reactivate it. Its API keys and payment links stop. Nothing is deleted."
     >
-      <form onSubmit={submit} noValidate className="grid gap-4">
+      <form method="post" onSubmit={submit} noValidate className="grid gap-4">
         {suspend.error && !fields.reason && <Notice tone="danger">{suspend.error.message}</Notice>}
         <Field
           name="reason"

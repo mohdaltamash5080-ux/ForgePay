@@ -78,6 +78,7 @@ export function PayLink({ slug }: { slug: string }) {
         </div>
         {status === 'ACTIVE' ? (
           <form
+            method="post"
             onSubmit={submit}
             noValidate
             className="grid gap-4 rounded-lg border border-line bg-surface p-5 sm:p-6"

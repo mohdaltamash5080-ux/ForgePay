@@ -65,7 +65,7 @@ export function NewTestPayment({ open, onOpenChange }: Props) {
           <ExternalLink aria-hidden="true" className="size-4" />
         </a>
       ) : (
-        <form onSubmit={submit} noValidate className="grid gap-4">
+        <form method="post" onSubmit={submit} noValidate className="grid gap-4">
           {create.error && <Notice tone="danger">{create.error.message}</Notice>}
           <Field
             name="amount"

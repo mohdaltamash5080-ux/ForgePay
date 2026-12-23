@@ -179,7 +179,7 @@ function NewDispute({ open, onClose }: { open: boolean; onClose: () => void }) {
       title="Simulate a dispute"
       description="Use the ID of a captured payment. You find it on the payment's page in a business's dashboard."
     >
-      <form onSubmit={submit} noValidate className="grid gap-4">
+      <form method="post" onSubmit={submit} noValidate className="grid gap-4">
         {create.error && Object.keys(fields).length === 0 && (
           <Notice tone="danger">{create.error.message}</Notice>
         )}

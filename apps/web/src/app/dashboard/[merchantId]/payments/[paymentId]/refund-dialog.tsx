@@ -83,7 +83,7 @@ function RefundForm({ payment, onOpenChange }: Props) {
   };
 
   return (
-    <form onSubmit={submit} onChange={edited} noValidate className="grid gap-4">
+    <form method="post" onSubmit={submit} onChange={edited} noValidate className="grid gap-4">
       {refund.error && <Notice tone="danger">{refund.error.message}</Notice>}
       <Field
         name="refundAmount"

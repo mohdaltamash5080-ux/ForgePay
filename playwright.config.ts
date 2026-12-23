@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
 if (existsSync('.env')) process.loadEnvFile('.env');
 
 // Needs PostgreSQL, Redis and Mailpit running, and the database migrated and seeded.
-const JOURNEYS = /(payments|developers|store)\.spec\.ts/;
+const JOURNEYS = /(payments|developers|store|slow-page)\.spec\.ts/;
 
 export default defineConfig({
   testDir: 'tests/e2e',

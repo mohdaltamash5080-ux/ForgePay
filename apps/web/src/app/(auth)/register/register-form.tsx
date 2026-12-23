@@ -10,7 +10,7 @@ import { useSubmit } from '@/lib/use-submit';
 export function RegisterForm() {
   const options = useLoginOptions();
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const { onSubmit, pending, error, fields } = useSubmit(async (values) => {
+  const { onSubmit, pending, blocked, error, fields } = useSubmit(async (values) => {
     await api('/auth/register', { method: 'POST', body: values });
     setSentTo(values.email ?? '');
   });
@@ -49,7 +49,7 @@ export function RegisterForm() {
   return (
     <>
       <h1 className="text-2xl font-bold tracking-tight">Create your account</h1>
-      <form onSubmit={onSubmit} noValidate className="grid gap-4">
+      <form method="post" onSubmit={onSubmit} noValidate className="grid gap-4">
         {error && !Object.keys(fields).length && <Notice tone="danger">{error.message}</Notice>}
         <Field name="name" label="Your name" autoComplete="name" error={fields.name} />
         <Field
@@ -67,7 +67,7 @@ export function RegisterForm() {
           hint="At least 12 characters. A short sentence works well."
           error={fields.password}
         />
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={blocked}>
           {pending ? 'Creating account…' : 'Create account'}
         </Button>
       </form>

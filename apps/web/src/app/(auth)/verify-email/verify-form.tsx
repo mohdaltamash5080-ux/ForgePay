@@ -9,7 +9,7 @@ import { tokenFromLink, useSubmit } from '@/lib/use-submit';
 // would otherwise use up the single-use token.
 export function VerifyForm() {
   const [done, setDone] = useState(false);
-  const { onSubmit, pending, error } = useSubmit(async () => {
+  const { onSubmit, pending, blocked, error } = useSubmit(async () => {
     await api('/auth/verify-email', { method: 'POST', body: { token: tokenFromLink() } });
     setDone(true);
   });
@@ -25,7 +25,7 @@ export function VerifyForm() {
           </p>
         </>
       ) : (
-        <form onSubmit={onSubmit} className="grid gap-4">
+        <form method="post" onSubmit={onSubmit} className="grid gap-4">
           {error ? (
             <Notice tone="danger">
               {error.fields.token ?? error.message} You can get a new link by logging in.
@@ -33,7 +33,7 @@ export function VerifyForm() {
           ) : (
             <p className="text-muted">One click confirms that this address is yours.</p>
           )}
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={blocked}>
             {pending ? 'Verifying…' : 'Verify my email'}
           </Button>
           {error && (

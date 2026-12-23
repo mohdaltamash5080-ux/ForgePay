@@ -16,7 +16,7 @@ Last updated: 23 December 2026
 
 ## Phase 8: what changed
 
-- **Security review:** eight weaknesses found and fixed. [docs/security.md](docs/security.md#what-the-review-found) lists them, together with what is still not protected. It was the author's own review, not an independent one.
+- **Security review:** nine weaknesses found and fixed. [docs/security.md](docs/security.md#what-the-review-found) lists them, together with what is still not protected. It was the author's own review, not an independent one.
 - **The administrator has a separate password,** and must have logged in within the last 12 hours to use the admin pages.
 - **Content security policy** on the website and the demo store. Tests try to run foreign scripts and confirm that they are blocked.
 - **Strange input is refused politely.** Zero bytes, broken text and impossible dates used to cause server errors.
@@ -42,7 +42,7 @@ Last updated: 23 December 2026
 | Demo store tests               | 8 passed                 |
 | API tests                      | 112 passed               |
 | Background job tests           | 5 passed                 |
-| Browser journeys (Chrome)      | 23 passed                |
+| Browser journeys (Chrome)      | 24 passed                |
 | Lint, formatting, type check   | Clean                    |
 | Production build               | Succeeds                 |
 | Dependency audit (every level) | No known vulnerabilities |

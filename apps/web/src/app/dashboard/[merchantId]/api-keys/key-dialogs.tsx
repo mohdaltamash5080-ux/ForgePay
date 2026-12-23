@@ -57,7 +57,7 @@ export function NewKeyDialog({ open, onOpenChange }: Props) {
       {create.data ? (
         <KeyReady made={create.data} />
       ) : (
-        <form onSubmit={submit} noValidate className="grid gap-5">
+        <form method="post" onSubmit={submit} noValidate className="grid gap-5">
           {create.error && Object.keys(fields).length === 0 && (
             <Notice tone="danger">{create.error.message}</Notice>
           )}

@@ -14,7 +14,7 @@ export function LoginForm() {
   const options = useLoginOptions();
   const [askCode, setAskCode] = useState(false);
   const [resent, setResent] = useState<{ ok: boolean; message: string } | null>(null);
-  const { onSubmit, pending, error, fields } = useSubmit(async (values) => {
+  const { onSubmit, pending, blocked, error, fields } = useSubmit(async (values) => {
     setResent(null);
     try {
       await api('/auth/login', { method: 'POST', body: values });
@@ -44,7 +44,7 @@ export function LoginForm() {
   return (
     <>
       <h1 className="text-2xl font-bold tracking-tight">Log in</h1>
-      <form onSubmit={onSubmit} noValidate className="grid gap-4">
+      <form method="post" onSubmit={onSubmit} noValidate className="grid gap-4">
         {error && !Object.keys(fields).length && <Notice tone="danger">{error.message}</Notice>}
         {error?.code === 'EMAIL_NOT_VERIFIED' && !resent && (
           <Button variant="secondary" onClick={resend}>
@@ -78,7 +78,7 @@ export function LoginForm() {
             error={fields.code}
           />
         )}
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={blocked}>
           {pending ? 'Logging in…' : 'Log in'}
         </Button>
       </form>

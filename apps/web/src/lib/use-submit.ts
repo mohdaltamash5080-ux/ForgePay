@@ -1,10 +1,25 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { RequestError } from './api';
 
-/** Runs a form's request and keeps track of waiting and errors. */
+const neverChanges = () => () => {};
+
+/** False in the page as the server sent it, and true once its code runs in the browser. */
+const usePageReady = () =>
+  useSyncExternalStore(
+    neverChanges,
+    () => true,
+    () => false,
+  );
+
+/**
+ * Runs a form's request and keeps track of waiting and errors. Give "blocked" to
+ * the submit button: pressed before the page is ready, a form would be sent by
+ * the browser itself instead of by "send".
+ */
 export function useSubmit(send: (values: Record<string, string>) => Promise<void>) {
+  const ready = usePageReady();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<RequestError | null>(null);
 
@@ -25,7 +40,7 @@ export function useSubmit(send: (values: Record<string, string>) => Promise<void
     }
   }
 
-  return { onSubmit, pending, error, fields: error?.fields ?? {} };
+  return { onSubmit, pending, blocked: pending || !ready, error, fields: error?.fields ?? {} };
 }
 
 /** Reads the token that follows "#" in an emailed link. */

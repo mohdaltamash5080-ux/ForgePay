@@ -43,6 +43,12 @@ export async function signUp(page: Page, name: string, business: string) {
 
 /** Fails if the page breaks common accessibility rules or scrolls sideways. */
 export async function checkPage(page: Page) {
+  // Text that is still fading in or out has no colour of its own to judge yet.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
     .analyze();

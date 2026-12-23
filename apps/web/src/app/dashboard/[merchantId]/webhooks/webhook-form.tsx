@@ -89,7 +89,7 @@ function WebhookForm({ webhook, onSaved }: FormProps) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-5">
+    <form method="post" onSubmit={submit} noValidate className="grid gap-5">
       {save.error && !urlRefused && Object.keys(fields).length === 0 && (
         <Notice tone="danger">{save.error.message}</Notice>
       )}

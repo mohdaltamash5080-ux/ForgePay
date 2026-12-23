@@ -82,7 +82,7 @@ export function NewLinkDialog({ open, onOpenChange }: Props) {
           </div>
         </div>
       ) : (
-        <form onSubmit={submit} noValidate className="grid gap-4">
+        <form method="post" onSubmit={submit} noValidate className="grid gap-4">
           {create.error && Object.keys(remote).length === 0 && (
             <Notice tone="danger">{create.error.message}</Notice>
           )}

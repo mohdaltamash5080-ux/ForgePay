@@ -7,7 +7,7 @@ import { useSubmit } from '@/lib/use-submit';
 
 export function ForgotForm() {
   const [message, setMessage] = useState<string | null>(null);
-  const { onSubmit, pending, error, fields } = useSubmit(async (values) => {
+  const { onSubmit, pending, blocked, error, fields } = useSubmit(async (values) => {
     const result = await api<{ message: string }>('/auth/forgot-password', {
       method: 'POST',
       body: values,
@@ -21,7 +21,7 @@ export function ForgotForm() {
       {message ? (
         <Notice tone="success">{message}</Notice>
       ) : (
-        <form onSubmit={onSubmit} noValidate className="grid gap-4">
+        <form method="post" onSubmit={onSubmit} noValidate className="grid gap-4">
           {error && !Object.keys(fields).length && <Notice tone="danger">{error.message}</Notice>}
           <Field
             name="email"
@@ -31,7 +31,7 @@ export function ForgotForm() {
             hint="We will send a link that works for 30 minutes."
             error={fields.email}
           />
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={blocked}>
             {pending ? 'Sending…' : 'Send reset link'}
           </Button>
         </form>

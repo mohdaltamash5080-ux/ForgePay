@@ -149,6 +149,7 @@ function PayForm({
 
   return (
     <form
+      method="post"
       onSubmit={(event) => {
         event.preventDefault();
         if (selected) pay.mutate(selected.id);

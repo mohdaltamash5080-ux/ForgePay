@@ -153,7 +153,7 @@ function BasketTicket({ basket, onDone }: TicketProps) {
         )}
       </div>
       {lines.length > 0 && (
-        <form onSubmit={submit} noValidate className="ticket-tear grid gap-4 p-6">
+        <form method="post" onSubmit={submit} noValidate className="ticket-tear grid gap-4 p-6">
           <p className="flex items-baseline justify-between gap-4">
             <span className="font-bold">Total</span>
             <span className="text-2xl font-extrabold tabular-nums">{formatMoney(total)}</span>
