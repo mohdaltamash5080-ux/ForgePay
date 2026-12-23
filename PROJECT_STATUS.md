@@ -28,7 +28,7 @@ Last updated: 23 December 2026
 - **Failing webhooks switch themselves off** after 5 days without a success, and the dashboard says why.
 - **Closed sign-up says so at once,** instead of after filling in the form.
 - **Documents:** architecture, payments, database, security and a roadmap, with diagrams.
-- **Main journeys are set up for Firefox and WebKit** on GitHub, next to Chrome.
+- **Main journeys pass in Firefox and WebKit** on GitHub, next to Chrome.
 
 ## Checks run
 
@@ -53,7 +53,7 @@ The safety rules were also removed one at a time, to confirm that a test fails w
 
 These ran against PostgreSQL 16 and Redis 7 installed directly, in Chrome.
 
-GitHub Actions runs all of these on every push, with the services from `docker-compose.yml`, and repeats the main journeys in Firefox and WebKit. Those two browsers could not be installed where this phase was written, so their first run is on GitHub.
+GitHub Actions runs all of these on every push, with the services from `docker-compose.yml`, and repeats the main journeys in Firefox and WebKit. The first WebKit run found a real fault, now fixed: the demo store scrolled sideways on phones.
 
 ## Decisions
 
