@@ -11,6 +11,8 @@ export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60_000,
   forbidOnly: Boolean(process.env.CI),
+  // On GitHub, failures also appear on the summary page of the run.
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: { baseURL: 'http://localhost:3000', trace: 'retain-on-failure' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
