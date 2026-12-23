@@ -107,6 +107,32 @@ async function forgetOldWebhooks({ db }: Engine, now: Date): Promise<number> {
   }
 }
 
+const VISITOR_HOURS = 24;
+
+/**
+ * Tidies the shared demo business: keys, webhooks and payment links that a
+ * visitor made stop working after a day. What the demo store needs stays.
+ */
+async function tidySharedDemo({ db }: Engine, now: Date): Promise<number> {
+  const createdAt = { lt: new Date(now.getTime() - VISITOR_HOURS * 3_600_000) };
+  const merchant = { shared: true };
+  const results = await db.$transaction([
+    db.apiKey.updateMany({
+      where: { merchant, createdAt, protected: false, revokedAt: null },
+      data: { revokedAt: now },
+    }),
+    db.webhookEndpoint.updateMany({
+      where: { merchant, createdAt, protected: false, disabledAt: null },
+      data: { disabledAt: now },
+    }),
+    db.paymentLink.updateMany({
+      where: { merchant, createdAt, status: 'ACTIVE' },
+      data: { status: 'DISABLED' },
+    }),
+  ]);
+  return results.reduce((sum, { count }) => sum + count, 0);
+}
+
 /** Deletes records that have served their purpose. */
 export async function cleanUp(engine: Engine) {
   const { db } = engine;
@@ -121,6 +147,7 @@ export async function cleanUp(engine: Engine) {
     idempotency: idempotency.count,
     sessions: sessions.count,
     tokens: tokens.count,
+    fromVisitors: await tidySharedDemo(engine, now),
     webhookEvents: await forgetOldWebhooks(engine, now),
   };
 }

@@ -31,6 +31,8 @@ const schema = z
     WEBHOOKS_ALLOW_PRIVATE: z.stringbool().default(false),
     /** Shows a button that logs visitors in to the shared demo account, without a password. */
     DEMO_LOGIN: z.stringbool().default(false),
+    /** The demo store's address, for a link on the home page. */
+    STORE_URL: z.url().optional(),
     LOG_LEVEL: z.string().default('info'),
   })
   .refine((config) => config.NODE_ENV !== 'production' || !config.WEBHOOKS_ALLOW_PRIVATE, {

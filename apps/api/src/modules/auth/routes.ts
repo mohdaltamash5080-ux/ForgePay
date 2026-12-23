@@ -72,7 +72,11 @@ export function authRoutes(deps: Deps): Router {
   };
 
   router.get('/options', (_req, res) => {
-    const data: LoginOptions = { signUp: Boolean(config.SMTP_URL), demo: config.DEMO_LOGIN };
+    const data: LoginOptions = {
+      signUp: Boolean(config.SMTP_URL),
+      demo: config.DEMO_LOGIN,
+      storeUrl: config.STORE_URL ?? null,
+    };
     res.json({ data });
   });
 

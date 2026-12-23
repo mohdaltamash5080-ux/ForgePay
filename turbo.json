@@ -7,6 +7,7 @@
     "DATABASE_URL",
     "DEMO_LOGIN",
     "DEMO_SECRET_KEY",
+    "DEMO_STORE_SECRET",
     "ADMIN_PASSWORD",
     "PRISMA_*",
     "PROXY_SECRET",

@@ -118,6 +118,7 @@ model Merchant {
   brandColor       String?
   logoUrl          String?
   returnOrigins    String[]       @default([]) // allow-list for checkout return URLs
+  shared           Boolean        @default(false) // a demo business that anyone may open
   suspendedAt      DateTime?
   suspensionReason String?
   createdAt        DateTime       @default(now())
@@ -178,6 +179,7 @@ model ApiKey {
   lastUsedAt  DateTime?
   expiresAt   DateTime?
   revokedAt   DateTime?
+  protected   Boolean    @default(false) // belongs to the demo store
 
   merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
 
@@ -665,6 +667,7 @@ model WebhookEndpoint {
 
   failingSince       DateTime? // the first failure since the last success
   disabledByFailures Boolean   @default(false)
+  protected          Boolean   @default(false) // belongs to the demo store
 
   merchant   Merchant          @relation(fields: [merchantId], references: [id], onDelete: Restrict)
   deliveries WebhookDelivery[]

@@ -20,6 +20,8 @@ declare global {
 const KEY_FORMAT = /^Bearer (fp_(test|live)_(sk|pk)_[A-Za-z0-9]{40})$/;
 const BAD_KEYS_PER_IP = { name: 'bad-key-ip', max: 30, windowSeconds: 60 };
 const REQUESTS_PER_KEY = { name: 'api-key', max: 600, windowSeconds: 60 };
+/** For all keys that visitors made in the shared demo together. */
+const VISITOR_KEYS = { name: 'api-shared-demo', max: 60, windowSeconds: 60 };
 
 /**
  * Checks the key in "Authorization: Bearer fp_test_sk_...". Secret keys act for
@@ -46,7 +48,7 @@ export function requireApiKey(deps: Deps, kind: ApiKey['kind'] = 'SECRET'): Requ
 
     const found = await db.apiKey.findUnique({
       where: { keyHash: hashToken(secret) },
-      include: { merchant: { select: { status: true } } },
+      include: { merchant: { select: { status: true, shared: true } } },
     });
     const now = new Date();
     const usable =
@@ -59,6 +61,9 @@ export function requireApiKey(deps: Deps, kind: ApiKey['kind'] = 'SECRET'): Requ
       throw new ApiError('MERCHANT_SUSPENDED', 'This merchant account is suspended.');
     }
     await enforceRateLimit(deps, REQUESTS_PER_KEY, found.id);
+    if (found.merchant.shared && !found.protected) {
+      await enforceRateLimit(deps, VISITOR_KEYS, found.merchantId);
+    }
 
     const minuteAgo = new Date(now.getTime() - 60_000);
     if (!found.lastUsedAt || found.lastUsedAt < minuteAgo) {

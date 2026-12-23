@@ -6,9 +6,9 @@ A payment gateway simulator for developers. It is a portfolio project that runs 
 
 Merchants take, follow and refund simulated payments in the browser or through an API, receive signed webhooks and share payment links. A small SDK does the same from JavaScript, and a separate demo store uses it. Platform administrators can suspend businesses, decide simulated disputes, review risk flags, read the audit log and check system health.
 
-**Try it:** https://forgepay.vercel.app. It runs on free hosting, so the first page can take a minute to wake up. Sign-up is closed there, because it has no email service.
+**Try it:** https://forgepay.vercel.app. Press **Explore the demo shop** to see the dashboard, or buy tea at the demo store, https://forgepay-store.vercel.app. It runs on free hosting, so the first page can take a minute to wake up. Sign-up is closed there, because it has no email service.
 
-**Status:** phase 8 of 9 is complete. See [PROJECT_STATUS.md](PROJECT_STATUS.md).
+**Status:** all nine phases are complete. See [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ForgePay has no PCI DSS certification, RBI approval or production sign-off. Do not use it for real payments.
 
@@ -20,6 +20,7 @@ ForgePay has no PCI DSS certification, RBI approval or production sign-off. Do n
 | What happens during a payment, and if it breaks? | [docs/payments.md](docs/payments.md)                                                         |
 | How is the data stored and protected?            | [docs/database.md](docs/database.md)                                                         |
 | What is secure, and what is not?                 | [docs/security.md](docs/security.md)                                                         |
+| Does it do what was asked?                       | [docs/brief-check.md](docs/brief-check.md)                                                   |
 | How is it put online?                            | [docs/deployment.md](docs/deployment.md)                                                     |
 | What is missing, and what could come next?       | [PROJECT_STATUS.md](PROJECT_STATUS.md#known-limitations), [docs/roadmap.md](docs/roadmap.md) |
 
@@ -87,6 +88,8 @@ On the **Account** page anyone can change their password and add two-step login 
 Log in as `admin@forgepay.test`, with `ADMIN_PASSWORD` from `.env`. The demo data includes an open dispute and two risk flags to decide. Suspend Book Bazaar, log in as `owner@bookbazaar.test` in a private window to see what that business sees, then bring it back. Everything you do appears in the audit log.
 
 ### Demo accounts
+
+The demo businesses are shared, so their settings are fixed and their webhooks go only to the practice address. To try those, sign up with an account of your own: on your computer, its email arrives at http://localhost:8025.
 
 **Explore the demo shop**, on the home and login pages, opens Chai Kart without a password. `DEMO_LOGIN` in `.env` switches that button on or off.
 

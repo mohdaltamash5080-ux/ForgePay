@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { API_SCOPES } from '@forgepay/contracts';
 import { createDatabase, hashPassword, newId, verifyPassword } from '@forgepay/db';
 import { createSecretBox } from '@forgepay/queue/secret-box';
+import { demoSecrets } from './demo-secrets.ts';
 import { seedAdminExamples } from './admin.ts';
 import { seedPayments } from './payments.ts';
 
@@ -14,13 +15,14 @@ const {
   DATABASE_URL,
   SEED_PASSWORD,
   ADMIN_PASSWORD,
-  DEMO_SECRET_KEY,
-  DEMO_WEBHOOK_SECRET,
+  DEMO_STORE_SECRET,
   STORE_URL,
   APP_SECRET,
   NODE_ENV,
   ALLOW_DEMO_DATA,
 } = process.env;
+const made = DEMO_STORE_SECRET ? demoSecrets(DEMO_STORE_SECRET) : undefined;
+const { DEMO_SECRET_KEY = made?.apiKey, DEMO_WEBHOOK_SECRET = made?.webhookSecret } = process.env;
 if (NODE_ENV === 'production' && ALLOW_DEMO_DATA !== 'true') {
   throw new Error('Demo data is refused in production unless ALLOW_DEMO_DATA=true');
 }
@@ -110,16 +112,28 @@ async function seedMerchant(
   if (existing) {
     // Keep what people have added in Settings since the last time.
     const all = [...new Set([...existing.returnOrigins, ...returnOrigins])];
-    return db.merchant.update({ where: { id: existing.id }, data: { returnOrigins: all } });
+    const data = { returnOrigins: all, shared: true };
+    return db.merchant.update({ where: { id: existing.id }, data });
   }
   return db.merchant.create({
-    data: { id: newId('merchant'), name, returnOrigins, members: { create: members } },
+    data: {
+      id: newId('merchant'),
+      name,
+      returnOrigins,
+      shared: true,
+      members: { create: members },
+    },
   });
 }
 
 /** The key itself stays in .env. The database keeps only its hash. */
 async function seedApiKey(merchantId: string, createdById: string, secret: string) {
   const keyHash = createHash('sha256').update(secret).digest('hex');
+  // After a change of secret, the old key stops working.
+  await db.apiKey.updateMany({
+    where: { merchantId, protected: true, revokedAt: null, keyHash: { not: keyHash } },
+    data: { revokedAt: new Date() },
+  });
   await db.apiKey.upsert({
     where: { keyHash },
     create: {
@@ -132,8 +146,9 @@ async function seedApiKey(merchantId: string, createdById: string, secret: strin
       keyHash,
       scopes: [...API_SCOPES],
       createdById,
+      protected: true,
     },
-    update: { scopes: [...API_SCOPES] },
+    update: { scopes: [...API_SCOPES], protected: true, revokedAt: null, expiresAt: null },
   });
 }
 
@@ -144,7 +159,9 @@ async function seedStoreWebhook(merchantId: string, storeUrl: string, secret: st
   const encryptedSecret = createSecretBox(APP_SECRET).seal(secret);
   const existing = await db.webhookEndpoint.findFirst({ where: { merchantId, url } });
   if (existing) {
-    await db.webhookEndpoint.update({ where: { id: existing.id }, data: { encryptedSecret } });
+    const on = { disabledAt: null, disabledByFailures: false, failingSince: null };
+    const data = { encryptedSecret, protected: true, ...on };
+    await db.webhookEndpoint.update({ where: { id: existing.id }, data });
     return;
   }
   await db.webhookEndpoint.create({
@@ -153,6 +170,7 @@ async function seedStoreWebhook(merchantId: string, storeUrl: string, secret: st
       merchantId,
       mode: 'TEST',
       url,
+      protected: true,
       encryptedSecret,
       events: ['payment.succeeded', 'payment.failed', 'refund.succeeded'],
     },

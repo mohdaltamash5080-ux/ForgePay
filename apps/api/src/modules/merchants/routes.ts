@@ -3,6 +3,7 @@ import type { MemberRole, Merchant } from '@forgepay/db';
 import { Router } from 'express';
 import type { Deps } from '../../deps.ts';
 import { writeAudit } from '../../lib/audit.ts';
+import { ApiError } from '../../lib/errors.ts';
 import { getMerchant, requireMerchant } from '../../middleware/merchant.ts';
 import { getAuth, requireSession } from '../../middleware/session.ts';
 import { dashboardRoutes } from './dashboard-routes.ts';
@@ -30,6 +31,10 @@ export function merchantRoutes(deps: Deps): Router {
 
   router.patch('/:merchantId', requireMerchant(deps, ['OWNER']), async (req, res) => {
     const { merchant, role } = getMerchant(req);
+    // A visitor could otherwise send the next one's customers to a harmful website.
+    if (merchant.shared) {
+      throw new ApiError('FORBIDDEN', 'Many visitors share this demo, so its settings are fixed.');
+    }
     const { name, brandColor, returnOrigins } = updateMerchantInput.parse(req.body);
     const input = {
       ...(name !== undefined && { name }),

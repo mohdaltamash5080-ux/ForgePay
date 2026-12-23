@@ -19,6 +19,8 @@ const TABLES = `
     created_at timestamptz NOT NULL DEFAULT now()
   );
 
+  CREATE INDEX IF NOT EXISTS purchases_created ON demo_store.purchases (created_at);
+
   CREATE TABLE IF NOT EXISTS demo_store.parcels (
     purchase_id text PRIMARY KEY REFERENCES demo_store.purchases, -- never two parcels
     code text NOT NULL,

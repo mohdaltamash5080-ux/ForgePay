@@ -2,6 +2,7 @@ import type { MemberRole, Merchant } from '@forgepay/db';
 import type { Request, RequestHandler } from 'express';
 import type { Deps } from '../deps.ts';
 import { ApiError } from '../lib/errors.ts';
+import { enforceRateLimit } from '../lib/rate-limit.ts';
 import { getAuth } from './session.ts';
 
 type MerchantContext = { merchant: Merchant; role: MemberRole };
@@ -14,11 +15,14 @@ declare global {
   }
 }
 
+const CHANGES_PER_VISITOR = { name: 'shared-demo-ip', max: 30, windowSeconds: 60 };
+
 /**
  * Loads the merchant named in the URL, but only if the user belongs to it.
  * Otherwise the answer is "not found", which does not reveal that it exists.
  */
-export function requireMerchant({ db }: Deps, allowedRoles?: MemberRole[]): RequestHandler {
+export function requireMerchant(deps: Deps, allowedRoles?: MemberRole[]): RequestHandler {
+  const { db } = deps;
   return async (req, _res, next) => {
     const membership = await db.merchantMember.findUnique({
       where: {
@@ -35,6 +39,9 @@ export function requireMerchant({ db }: Deps, allowedRoles?: MemberRole[]): Requ
     }
     if (req.method !== 'GET' && membership.merchant.status === 'SUSPENDED') {
       throw new ApiError('MERCHANT_SUSPENDED', 'This merchant account is suspended.');
+    }
+    if (req.method !== 'GET' && membership.merchant.shared && !req.merchantContext) {
+      await enforceRateLimit(deps, CHANGES_PER_VISITOR, req.ip ?? 'unknown');
     }
     req.merchantContext = { merchant: membership.merchant, role: membership.role };
     next();

@@ -41,7 +41,8 @@ function SettingsForm({ settings }: { settings: MerchantSettings }) {
   const { me, apiBase } = useMerchant();
   const queryClient = useQueryClient();
   const [color, setColor] = useState(settings.brandColor ?? DEFAULT_COLOR);
-  const canEdit = settings.role === 'OWNER' && settings.status === 'ACTIVE';
+  const { shared } = me.user;
+  const canEdit = !shared && settings.role === 'OWNER' && settings.status === 'ACTIVE';
 
   const save = useMutation({
     mutationFn: (body: object) =>
@@ -72,7 +73,11 @@ function SettingsForm({ settings }: { settings: MerchantSettings }) {
       className="grid max-w-2xl gap-6 rounded-lg border border-line bg-surface p-5 sm:p-6"
     >
       {!canEdit && (
-        <p className="text-sm text-muted">Only an owner of an active business can change these.</p>
+        <p className="text-sm text-muted">
+          {shared
+            ? 'Many visitors share this demo, so its settings are fixed.'
+            : 'Only an owner of an active business can change these.'}
+        </p>
       )}
       {save.error && Object.keys(fields).length === 0 && (
         <Notice tone="danger">{save.error.message}</Notice>

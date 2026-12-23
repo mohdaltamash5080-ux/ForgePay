@@ -26,6 +26,7 @@ import {
 } from '@forgepay/engine';
 import { checkWebhookUrl } from './address.ts';
 import type { Send } from './send.ts';
+import { PRACTICE_HOST } from './send.ts';
 import { signWebhook } from './signature.ts';
 
 export const MAX_ATTEMPTS = 8;
@@ -108,6 +109,7 @@ export function createWebhooks({ engine, box, send, allowPrivate, schedule }: Op
       await lockMerchant(tx, scope);
       const existing = await tx.webhookEndpoint.findUnique({ where: { id } });
       if (existing) return presentEndpoint(existing);
+      await assertAllowedHere(tx, scope, url);
       await assertRoom(tx);
       const endpoint = await tx.webhookEndpoint.create({
         data: {
@@ -122,6 +124,30 @@ export function createWebhooks({ engine, box, send, allowPrivate, schedule }: Op
       return presentEndpoint(endpoint);
     });
   }
+
+  /**
+   * Anyone may open the shared demo business. Its webhooks go only to the
+   * practice address, so that nobody can aim ForgePay at a stranger's server.
+   */
+  async function assertAllowedHere(tx: Tx, scope: TenantScope, url: string | undefined) {
+    if (url === undefined || new URL(url).hostname === PRACTICE_HOST) return;
+    const [merchant] = await tx.$queryRaw<{ shared: boolean }[]>`
+      SELECT shared FROM merchants WHERE id = ${scope.merchantId}`;
+    if (merchant?.shared) {
+      throw new EngineError(
+        'WEBHOOK_URL_NOT_ALLOWED',
+        `In the shared demo, webhooks can only go to https://${PRACTICE_HOST}/ok, /fail, /recover or /timeout.`,
+      );
+    }
+  }
+  const assertChangeable = (endpoint: WebhookEndpoint) => {
+    if (endpoint.protected) {
+      throw new EngineError(
+        'FORBIDDEN',
+        'The demo store needs this webhook, so it stays as it is.',
+      );
+    }
+  };
 
   type Tx = Parameters<Parameters<typeof inTransaction>[2]>[0];
   /** Two requests at once must not both see room for one more endpoint. */
@@ -142,6 +168,8 @@ export function createWebhooks({ engine, box, send, allowPrivate, schedule }: Op
       await lockMerchant(tx, scope);
       const endpoint = await tx.webhookEndpoint.findUnique({ where: { id } });
       if (!endpoint) throw notFound('Webhook');
+      assertChangeable(endpoint);
+      await assertAllowedHere(tx, scope, url);
       const switchOn = input.enabled === true && endpoint.disabledAt !== null;
       if (switchOn) await assertRoom(tx);
       const updated = await tx.webhookEndpoint.update({
@@ -168,7 +196,7 @@ export function createWebhooks({ engine, box, send, allowPrivate, schedule }: Op
    * their server, because refused webhooks are sent again.
    */
   async function rotateSecret(scope: TenantScope, id: string): Promise<string> {
-    await findEndpoint(scope, id);
+    assertChangeable(await findEndpoint(scope, id));
     const secret = newWebhookSecret();
     await inTransaction(engine, scope, (tx) =>
       tx.webhookEndpoint.update({ where: { id }, data: { encryptedSecret: box.seal(secret) } }),

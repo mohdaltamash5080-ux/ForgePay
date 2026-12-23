@@ -40,9 +40,14 @@ services:
         generateValue: true
       - key: ALLOW_DEMO_DATA
         value: 'true'
-      # Set to true to let anyone open the demo account with one click.
+      # Lets anyone open the demo account with one click. See docs/deployment.md.
       - key: DEMO_LOGIN
-        value: 'false'
+        value: 'true'
+      # The demo store runs on Vercel and needs this same secret there.
+      - key: STORE_URL
+        value: https://forgepay-store.vercel.app
+      - key: DEMO_STORE_SECRET
+        generateValue: true
       # Free plans have no background workers, so the API runs the jobs itself.
       - key: RUN_WORKER
         value: 'true'

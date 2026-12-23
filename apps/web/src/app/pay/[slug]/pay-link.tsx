@@ -67,7 +67,7 @@ export function PayLink({ slug }: { slug: string }) {
     <div style={brand} className="flex min-h-dvh flex-col">
       <p className="bg-warning-tint px-4 py-2 text-center text-sm">
         <strong className="font-semibold">Test payment.</strong> No real money will move. Never
-        enter real card details.
+        enter real card or personal details.
       </p>
       <main className="mx-auto grid w-full max-w-md flex-1 content-start gap-7 px-5 py-10 sm:py-16">
         <MerchantMark name={merchantName} />

@@ -1,13 +1,17 @@
 'use client';
 
 import { openCheckout } from '@forgepay/sdk/browser';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { CATALOGUE, formatMoney, MOST_OF_ONE_ITEM } from '@/lib/catalogue';
 import { ProductDrawing } from './drawings';
 import { useBasket } from './use-basket';
 
 export function Shop() {
   const { basket, setCount, empty } = useBasket();
+  useEffect(() => {
+    // Only a head start for a sleeping ForgePay, so nobody waits for the answer.
+    fetch('/api/wake', { method: 'POST' }).catch(() => {});
+  }, []);
   return (
     <div className="mt-12 grid grid-cols-1 items-start gap-10 lg:grid-cols-[1fr_22rem] lg:gap-12">
       <section
@@ -92,6 +96,7 @@ type TicketProps = { basket: ReturnType<typeof useBasket>['basket']; onDone: () 
 
 function BasketTicket({ basket, onDone }: TicketProps) {
   const [busy, setBusy] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [problem, setProblem] = useState<{ message: string; fields: Record<string, string> }>();
   const lines = CATALOGUE.flatMap((product) => {
     const count = basket.counts[product.id];
@@ -104,6 +109,7 @@ function BasketTicket({ basket, onDone }: TicketProps) {
     const form = new FormData(event.currentTarget);
     setBusy(true);
     setProblem(undefined);
+    const patience = setTimeout(() => setSlow(true), 5_000);
     try {
       const response = await fetch('/api/checkout', {
         method: 'POST',
@@ -126,6 +132,8 @@ function BasketTicket({ basket, onDone }: TicketProps) {
     } catch {
       setProblem({ message: 'We could not reach the shop. Please try again.', fields: {} });
     }
+    clearTimeout(patience);
+    setSlow(false);
     setBusy(false);
   }
 
@@ -158,8 +166,22 @@ function BasketTicket({ basket, onDone }: TicketProps) {
             <span className="font-bold">Total</span>
             <span className="text-2xl font-extrabold tabular-nums">{formatMoney(total)}</span>
           </p>
-          <TextField name="name" label="Your name" error={problem?.fields.name} />
-          <TextField name="email" type="email" label="Email" error={problem?.fields.email} />
+          <TextField
+            name="name"
+            label="Your name"
+            defaultValue="Meera Nair"
+            error={problem?.fields.name}
+          />
+          <TextField
+            name="email"
+            type="email"
+            label="Email"
+            defaultValue="meera@example.test"
+            error={problem?.fields.email}
+          />
+          <p className="text-sm text-steel">
+            Keep this invented shopper, or invent your own. Other visitors of the demo can see it.
+          </p>
           {problem && Object.keys(problem.fields).length === 0 && (
             <p role="alert" className="text-stop">
               {problem.message}
@@ -172,6 +194,12 @@ function BasketTicket({ basket, onDone }: TicketProps) {
           >
             {busy ? 'Opening the payment page…' : `Pay ${formatMoney(total)}`}
           </button>
+          {slow && (
+            <p role="status" className="text-sm">
+              ForgePay runs on a free server that sleeps when nobody visits. It is waking up, which
+              can take a minute.
+            </p>
+          )}
           <p className="text-sm text-steel">You pay on ForgePay’s test page, with pretend money.</p>
         </form>
       )}
@@ -179,9 +207,15 @@ function BasketTicket({ basket, onDone }: TicketProps) {
   );
 }
 
-type FieldProps = { name: string; label: string; type?: string; error?: string | undefined };
+type FieldProps = {
+  name: string;
+  label: string;
+  defaultValue: string;
+  type?: string;
+  error?: string | undefined;
+};
 
-function TextField({ name, label, type = 'text', error }: FieldProps) {
+function TextField({ name, label, defaultValue, type = 'text', error }: FieldProps) {
   return (
     <div className="grid gap-1">
       <label htmlFor={name} className="text-sm font-bold">
@@ -191,7 +225,8 @@ function TextField({ name, label, type = 'text', error }: FieldProps) {
         id={name}
         name={name}
         type={type}
-        autoComplete={name}
+        defaultValue={defaultValue}
+        autoComplete="off" // so that the browser does not suggest real details
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${name}-error` : undefined}
         className="min-h-11 w-full min-w-0 rounded-sm border-2 border-steel bg-white px-3 aria-invalid:border-stop"

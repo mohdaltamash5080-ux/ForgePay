@@ -1,6 +1,8 @@
 import { ForgePay, type ForgePayEvent, type Payment } from '@forgepay/sdk';
 import { prepareTestDatabase } from '@forgepay/db/testing';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { demoSecrets as forgepaySide } from '../../../packages/seed/src/demo-secrets.ts';
+import { demoSecrets } from '../src/lib/demo-secrets.ts';
 import { createDatabase, type StoreDatabase } from '../src/lib/database.ts';
 import { basketInput, createStore } from '../src/lib/store.ts';
 
@@ -174,4 +176,27 @@ it("ignores payments that are not this shop's, and unknown orders", async () => 
   expect(await store().receive(event('webhook.test', { message: 'hi' }))).toBe('done');
   expect(await store().look('missing')).toBeNull();
   await expect(store().payAgain('missing')).rejects.toThrow('no such order');
+});
+
+it('makes the same keys as ForgePay from the shared secret', () => {
+  expect(demoSecrets('one shared secret')).toEqual(forgepaySide('one shared secret'));
+  expect(demoSecrets('one shared secret').apiKey).toMatch(/^fp_test_sk_[a-f0-9]{40}$/);
+  expect(demoSecrets('another')).not.toEqual(demoSecrets('one shared secret'));
+});
+
+it('forgets old purchases, and stops a script from filling the database', async () => {
+  const { id: old } = await store().checkOut(basket());
+  const run = (text: string, values: unknown[] = []) =>
+    db.transaction((tx) => tx.query(text, values));
+  await run(
+    `UPDATE demo_store.purchases SET created_at = now() - interval '31 days' WHERE id = $1`,
+    [old],
+  );
+  const { id: fresh } = await store().checkOut(basket());
+  expect(await store().look(old)).toBeNull();
+  expect(await store().look(fresh)).not.toBeNull();
+
+  await run(`INSERT INTO demo_store.purchases (id, cart_key, lines, amount, name, email)
+    SELECT 'fill-' || n, 'fill-' || n, '[]', 1, 'x', 'x' FROM generate_series(1, 100) n`);
+  await expect(store().checkOut(basket())).rejects.toThrow(/very busy/);
 });

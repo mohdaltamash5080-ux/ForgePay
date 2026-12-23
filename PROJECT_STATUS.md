@@ -11,8 +11,20 @@ Last updated: 23 December 2026
 | 5. API keys, webhooks, payment links | Done, approved        |
 | 6. SDK and demo store                | Done, approved        |
 | 7. Admin and analytics               | Done, approved        |
-| 8. Hardening and documentation       | Done, awaiting review |
-| 9. Deployment preparation            | Trial demo live       |
+| 8. Hardening and documentation       | Done, approved        |
+| 9. Deployment preparation            | Done, awaiting review |
+
+## Phase 9: what changed
+
+- **The demo store can run online,** on Vercel with a database of its own. It wakes a sleeping ForgePay while the shopper is still choosing, limits purchases and forgets them after 30 days.
+- **One secret instead of two** connects the store to ForgePay, so there is less to copy and to get wrong.
+- **The demo shop can be opened by anyone.** Its settings are fixed, its webhooks go only to a practice address, and what visitors make stops working after a day.
+- **The home page leads to both,** and a paid order in the store leads back to ForgePay.
+- **The brief was checked line by line.** See [docs/brief-check.md](docs/brief-check.md).
+
+New files: `docs/brief-check.md`, `packages/db/prisma/migrations/20261223060000_shared_demo`, `packages/seed/src/demo-secrets.ts`, `apps/store/src/lib/demo-secrets.ts`, `apps/store/src/app/api/wake/route.ts`, `apps/store/vercel.json`, `apps/web/src/components/demo-links.tsx`, `apps/api/test/shared-demo.test.ts`.
+
+Changed: `packages/webhooks`, `packages/seed`, `packages/engine/src/maintenance.ts`, `packages/contracts/src/index.ts`, the API's key, merchant and settings routes, the store's server and pages, the home, settings and payment link pages, `render.yaml`, `turbo.json` and the documents.
 
 ## Phase 8: what changed
 
@@ -39,8 +51,8 @@ Last updated: 23 December 2026
 | Payment engine tests           | 40 passed                |
 | Webhook tests                  | 53 passed                |
 | SDK tests                      | 14 passed                |
-| Demo store tests               | 8 passed                 |
-| API tests                      | 112 passed               |
+| Demo store tests               | 10 passed                |
+| API tests                      | 117 passed               |
 | Background job tests           | 5 passed                 |
 | Browser journeys (Chrome)      | 24 passed                |
 | Lint, formatting, type check   | Clean                    |
@@ -114,8 +126,8 @@ GitHub Actions runs all of these on every push, with the services from `docker-c
 - A payment can be disputed once.
 - Two-step login is optional, for administrators too.
 - Administrators are made by the seed script or in the database, not in the browser.
-- The demo store runs only on your own computer so far. `docs/deployment.md` lists what hosting it needs.
-- The demo store has no limit on how many orders one visitor can start.
+- The demo store takes 100 purchases an hour from everyone together, so one visitor could use them all up.
+- Visitors of the shared demo see what others typed there, also after it stopped working.
 - Nobody gets an email when ForgePay switches off a failing webhook. The dashboard shows it.
 - Payment links have one fixed price. Customers cannot choose a quantity.
 - While the free demo sleeps, webhooks wait until it wakes up.

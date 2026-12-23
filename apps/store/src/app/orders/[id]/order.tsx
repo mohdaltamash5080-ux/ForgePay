@@ -45,7 +45,7 @@ const HEADINGS = {
   REFUNDED: 'Refunded in full',
 };
 
-export function OrderPage({ id }: { id: string }) {
+export function OrderPage({ id, forgepayUrl }: { id: string; forgepayUrl: string }) {
   const { order, problem } = useOrder(id);
   if (!order) {
     return (
@@ -122,6 +122,16 @@ export function OrderPage({ id }: { id: string }) {
               </li>
             ))}
           </ol>
+          {status !== 'WAITING' && (
+            <p className="border-t-2 border-ink pt-4">
+              Now see it from the shop’s side:{' '}
+              <a href={forgepayUrl} className="font-bold underline decoration-2 underline-offset-4">
+                open ForgePay
+              </a>
+              , explore the demo shop and find this payment under Transactions. If you refund it
+              there, this page finds out.
+            </p>
+          )}
         </section>
       </div>
     </>

@@ -105,6 +105,9 @@ export function apiKeyRoutes(deps: Deps): Router {
       SELECT 1 FROM api_keys WHERE id = ${id} AND "merchantId" = ${scope.merchantId} FOR UPDATE`;
     const key = await tx.apiKey.findUnique({ where: { id } });
     if (!key) throw new ApiError('NOT_FOUND', 'API key not found.');
+    if (key.protected) {
+      throw new ApiError('FORBIDDEN', 'The demo store needs this key, so it stays as it is.');
+    }
     if (present(key).status !== 'ACTIVE') {
       throw new ApiError('VALIDATION_FAILED', 'This key has already stopped working.');
     }

@@ -10,6 +10,7 @@ ForgePay is a simulator. It has no PCI DSS certification, no RBI approval and no
 | Someone finds out who has an account               | The same answer, in the same time, whether or not an account exists                                                              |
 | A stolen password                                  | Two-step login with an authenticator app. Each code works once, and ten wrong tries in an hour are the limit                     |
 | A stolen database                                  | Passwords, sessions, API keys and email links are stored as hashes. Webhook secrets are encrypted                                |
+| A visitor misuses the shared demo shop             | Its settings are fixed, its webhooks go only to a practice address, and what visitors make stops working after a day             |
 | A visitor takes over the shared demo account       | Its password and login settings cannot be changed, and visitors cannot see each other's sessions                                 |
 | A stolen login cookie                              | Scripts cannot read it, it is sent only over HTTPS, and people can end sessions. Admin pages need a login from the last 12 hours |
 | Another website acts for a logged-in person (CSRF) | A SameSite cookie, a check of where the request came from, and a token on every change                                           |
@@ -49,6 +50,7 @@ These were found and fixed in Phase 8:
 - Members of a business can issue refunds. There is no limit or second approval.
 - Webhook secrets and queued email are encrypted with `APP_SECRET`. Whoever has both that and the database can read them.
 - The audit log keeps IP addresses without an end date.
+- Whatever visitors type in the shared demo, others can read, and rude names stay visible in lists. The demo store suggests an invented shopper for that reason.
 - The demo runs on shared free hosting with no guarantee, and with accounts that visitors share.
 - The website allows styles written into the page, because charts and dialogs need them. Styles cannot run code.
 

@@ -52,6 +52,9 @@ export class StoreError extends Error {
 }
 
 const ASK_AGAIN_AFTER_SECONDS = 5;
+const KEEP_DAYS = 30;
+/** Enough for every visitor, and too few for a script to fill the database. */
+const PURCHASES_PER_HOUR = 100;
 
 export function createStore(db: StoreDatabase, forgepay: ForgePay, storeUrl: string) {
   const write = (tx: Tx, purchaseId: string, who: 'Shop' | 'ForgePay', what: string) =>
@@ -78,6 +81,25 @@ export function createStore(db: StoreDatabase, forgepay: ForgePay, storeUrl: str
     return session.url;
   }
 
+  /** The shop has no regular jobs, so each purchase clears away some old ones. */
+  async function forgetOldPurchases(tx: Tx) {
+    const { rows } = await tx.query<{ id: string }>(
+      `SELECT id FROM demo_store.purchases
+       WHERE created_at < now() - make_interval(days => $1) LIMIT 50 FOR UPDATE SKIP LOCKED`,
+      [KEEP_DAYS],
+    );
+    const ids = rows.map(({ id }) => id);
+    if (ids.length > 0) {
+      await tx.query('DELETE FROM demo_store.diary WHERE purchase_id = ANY($1)', [ids]);
+      await tx.query('DELETE FROM demo_store.parcels WHERE purchase_id = ANY($1)', [ids]);
+      await tx.query('DELETE FROM demo_store.purchases WHERE id = ANY($1)', [ids]);
+    }
+    await tx.query(
+      `DELETE FROM demo_store.webhook_events WHERE received_at < now() - make_interval(days => $1)`,
+      [KEEP_DAYS],
+    );
+  }
+
   /**
    * Steps 1 and 2: saves the purchase, creates a ForgePay order for it and
    * returns the checkout address. The shop looks up every price itself.
@@ -90,6 +112,15 @@ export function createStore(db: StoreDatabase, forgepay: ForgePay, storeUrl: str
     const amount = lines.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
 
     const purchase = await db.transaction(async (tx) => {
+      await forgetOldPurchases(tx);
+      const recent = await tx.query<{ count: number }>(
+        `SELECT count(*)::int AS count FROM demo_store.purchases
+         WHERE created_at > now() - interval '1 hour' AND cart_key <> $1`,
+        [input.cartKey],
+      );
+      if (recent.rows[0]!.count >= PURCHASES_PER_HOUR) {
+        throw new StoreError('The demo shop is very busy. Please try again in an hour.');
+      }
       const id = randomBytes(16).toString('base64url');
       const { rowCount } = await tx.query(
         `INSERT INTO demo_store.purchases (id, cart_key, lines, amount, name, email)

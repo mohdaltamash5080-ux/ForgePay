@@ -29,6 +29,7 @@ test('buy tea at the demo store, then refund it in ForgePay', async ({ page, con
   await page.getByRole('button', { name: 'Add Clay cups to the basket' }).click();
   await page.reload(); // the basket is remembered
   await expect(page.getByText('2 × Masala chai')).toBeVisible();
+  await page.getByLabel('Your name').fill('');
   await page.getByRole('button', { name: 'Pay ₹1,147.00' }).click();
   await expect(page.getByText('Enter your name')).toBeVisible();
   await checkPage(page);

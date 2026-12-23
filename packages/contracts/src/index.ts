@@ -137,7 +137,7 @@ export type CurrentUser = {
 };
 
 /** What visitors can do before they log in. */
-export type LoginOptions = { signUp: boolean; demo: boolean };
+export type LoginOptions = { signUp: boolean; demo: boolean; storeUrl: string | null };
 
 /** The secret as text, and as an address that authenticator apps read from a QR code. */
 export type TwoFactorSetup = { secret: string; uri: string };
