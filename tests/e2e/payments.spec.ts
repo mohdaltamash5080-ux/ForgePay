@@ -70,7 +70,7 @@ test('pay, follow, refund, search and export', async ({ page }) => {
   await expect(page.getByText('Nobody matches that search')).toBeVisible();
 });
 
-test('a slow payment waits, and can be cancelled', async ({ page }) => {
+test('a slow payment waits, can be cancelled, and is refunded in full', async ({ page }) => {
   await signUp(page, 'Sara Dutta', 'Slow Shop');
   const checkout = await openCheckout(page, '99', 'Postcard');
   await checkout.getByLabel('Test UPI: slow@sandbox').check();
@@ -83,6 +83,29 @@ test('a slow payment waits, and can be cancelled', async ({ page }) => {
   await expect(checkout.getByRole('heading', { name: 'Payment successful' })).toBeVisible();
   await checkout.goto('/checkout#broken');
   await expect(checkout.getByText('This checkout link does not work')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Transactions', exact: true }).click();
+  await page.getByRole('table').getByRole('link').first().click();
+
+  // Hold the answer back until the page has refreshed with the refund in it.
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/refunds', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch();
+    await released;
+    await route.fulfill({ response });
+  });
+  await page.getByRole('button', { name: 'Refund' }).click();
+  await page.getByRole('button', { name: 'Refund ₹99.00' }).click();
+  await expect(page.getByText('No reason given')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Refunding…' })).toBeVisible();
+  await expect(page.getByText('Up to ₹99.00 can go back')).toBeVisible();
+  await expect(page.getByText('can be refunded')).toHaveCount(0);
+
+  release();
+  await expect(page.getByText('₹99.00 refunded')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('settings change what customers see', async ({ page }) => {

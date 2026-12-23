@@ -2,17 +2,17 @@
 
 Last updated: 23 December 2026
 
-| Phase                                | State                 |
-| ------------------------------------ | --------------------- |
-| 1. Plan                              | Done, approved        |
-| 2. Foundation and authentication     | Done, approved        |
-| 3. Payment engine and ledger         | Done, approved        |
-| 4. Dashboard and hosted checkout     | Done, approved        |
-| 5. API keys, webhooks, payment links | Done, approved        |
-| 6. SDK and demo store                | Done, approved        |
-| 7. Admin and analytics               | Done, approved        |
-| 8. Hardening and documentation       | Done, approved        |
-| 9. Deployment preparation            | Done, awaiting review |
+| Phase                                | State          |
+| ------------------------------------ | -------------- |
+| 1. Plan                              | Done, approved |
+| 2. Foundation and authentication     | Done, approved |
+| 3. Payment engine and ledger         | Done, approved |
+| 4. Dashboard and hosted checkout     | Done, approved |
+| 5. API keys, webhooks, payment links | Done, approved |
+| 6. SDK and demo store                | Done, approved |
+| 7. Admin and analytics               | Done, approved |
+| 8. Hardening and documentation       | Done, approved |
+| 9. Deployment preparation            | Done, approved |
 
 ## Phase 9: what changed
 
@@ -21,6 +21,8 @@ Last updated: 23 December 2026
 - **The demo shop can be opened by anyone.** Its settings are fixed, its webhooks go only to a practice address, and what visitors make stops working after a day.
 - **The home page leads to both,** and a paid order in the store leads back to ForgePay.
 - **The brief was checked line by line.** See [docs/brief-check.md](docs/brief-check.md).
+
+Fixed afterwards: while a full refund was being sent, the refund window briefly said "At most ₹0.00 can be refunded". The refund itself was correct. A browser test now covers it.
 
 New files: `docs/brief-check.md`, `packages/db/prisma/migrations/20261223060000_shared_demo`, `packages/seed/src/demo-secrets.ts`, `apps/store/src/lib/demo-secrets.ts`, `apps/store/src/app/api/wake/route.ts`, `apps/store/vercel.json`, `apps/web/src/components/demo-links.tsx`, `apps/api/test/shared-demo.test.ts`.
 
@@ -138,7 +140,9 @@ GitHub Actions runs all of these on every push, with the services from `docker-c
 
 ## Trial deployment
 
-Live at https://forgepay.vercel.app since 22 December 2026.
+Live at https://forgepay.vercel.app since 22 December 2026, with the demo store at https://forgepay-store.vercel.app since 23 December 2026.
+
+Tested on the live sites on 23 December 2026, with pretend money: a ₹349 purchase at the store, the signed webhook that marked it as paid, the payment in the demo shop, a full refund, and the store learning of the refund. The live administrator pages have not been checked yet.
 
 `render.yaml` and `docs/deployment.md` describe a free demo on Vercel, Render and Neon. To make that possible:
 

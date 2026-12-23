@@ -18,32 +18,41 @@ type Props = {
 
 export function RefundDialog(props: Props) {
   const { payment, open, onOpenChange } = props;
+  // The page refreshes while a refund is being sent, and by then the refund is
+  // already subtracted. Until it is finished, keep showing the limit it was sent with.
+  const [sentLimit, setSentLimit] = useState<number | null>(null);
+  const limit = sentLimit ?? payment.refundableAmount;
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title="Refund this payment"
-      description={`Up to ${formatMoney(payment.refundableAmount, payment.currency)} can go back to the customer. A refund cannot be undone.`}
+      description={`Up to ${formatMoney(limit, payment.currency)} can go back to the customer. A refund cannot be undone.`}
     >
       {/* Mounted only while open, so each refund starts with a fresh form and key. */}
-      <RefundForm {...props} />
+      <RefundForm {...props} limit={limit} onSending={setSentLimit} />
     </Dialog>
   );
 }
 
-function RefundForm({ payment, onOpenChange }: Props) {
+type FormProps = Props & {
+  limit: number;
+  onSending: (limit: number | null) => void;
+};
+
+function RefundForm({ payment, onOpenChange, limit, onSending }: FormProps) {
   const { me, apiBase } = useMerchant();
   const queryClient = useQueryClient();
-  const { currency, refundableAmount } = payment;
-  const [text, setText] = useState((refundableAmount / 100).toFixed(2));
+  const { currency } = payment;
+  const [text, setText] = useState((limit / 100).toFixed(2));
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const amount = parseAmount(text);
 
   const problem =
     amount === null || amount === 0
       ? 'Enter an amount such as 499 or 499.50'
-      : amount > refundableAmount
-        ? `At most ${formatMoney(refundableAmount, currency)} can be refunded`
+      : amount > limit
+        ? `At most ${formatMoney(limit, currency)} can be refunded`
         : undefined;
 
   const refund = useMutation({
@@ -56,6 +65,8 @@ function RefundForm({ payment, onOpenChange }: Props) {
         idempotencyKey,
         body,
       }),
+    onMutate: () => onSending(limit),
+    onSettled: () => onSending(null),
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: ['area', apiBase] });
       if (result.status === 'FAILED') {
