@@ -78,11 +78,17 @@ The store is a separate application. It uses ForgePay only through the SDK, has 
 4. ForgePay sends a signed webhook.
 5. The store checks the signature, the amount and the currency, and packs one parcel, even if the message arrives twice. If no message comes, it asks ForgePay itself.
 
+### Protect an account
+
+On the **Account** page anyone can change their password and add two-step login with an authenticator app. The demo accounts are shared, so theirs cannot be changed. Try it with an account of your own, or as the administrator.
+
 ### Look after the platform
 
 Log in as `admin@forgepay.test`, with `ADMIN_PASSWORD` from `.env`. The demo data includes an open dispute and two risk flags to decide. Suspend Book Bazaar, log in as `owner@bookbazaar.test` in a private window to see what that business sees, then bring it back. Everything you do appears in the audit log.
 
 ### Demo accounts
+
+**Explore the demo shop**, on the home and login pages, opens Chai Kart without a password. `DEMO_LOGIN` in `.env` switches that button on or off.
 
 `pnpm env:create` prints both passwords. They are also in `.env`. The administrator has a separate one, so that the demo password can be shared.
 
@@ -112,7 +118,7 @@ Create keys on the dashboard's **API keys** page. Chai Kart also has a ready-mad
 
 ### Try webhooks without a server
 
-On the **Webhooks** page, create one with the address `https://sandbox.forgepay.test/recover` and press **Send test event**. It fails twice and then works, after about a minute. `/ok`, `/fail` and `/timeout` do what they say.
+On the **Webhooks** page, create one with the address `https://sandbox.forgepay.test/recover` and press **Send test event**. It fails twice and then works, after about a minute. `/ok`, `/fail` and `/timeout` do what they say. A webhook that receives nothing for 5 days is switched off.
 
 To receive them on your own computer, use an address such as `http://localhost:3001/webhooks`. That is allowed only while `WEBHOOKS_ALLOW_PRIVATE=true`, which is refused in production.
 

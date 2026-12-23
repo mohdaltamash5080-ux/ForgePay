@@ -9,13 +9,16 @@ import { useBasket } from './use-basket';
 export function Shop() {
   const { basket, setCount, empty } = useBasket();
   return (
-    <div className="mt-12 grid items-start gap-10 lg:grid-cols-[1fr_22rem] lg:gap-12">
-      <section aria-label="Things to buy" className="grid gap-x-8 gap-y-10 sm:grid-cols-2">
+    <div className="mt-12 grid grid-cols-1 items-start gap-10 lg:grid-cols-[1fr_22rem] lg:gap-12">
+      <section
+        aria-label="Things to buy"
+        className="grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2"
+      >
         {CATALOGUE.map(({ id, name, size, price, about }) => {
           const count = basket.counts[id] ?? 0;
           return (
-            <article key={id} aria-label={name} className="grid content-start gap-3">
-              <div className="aspect-[10/9] border-b-4 border-ink bg-paper px-6 pt-4">
+            <article key={id} aria-label={name} className="grid grid-cols-1 content-start gap-3">
+              <div className="aspect-[10/9] min-w-0 overflow-hidden border-b-4 border-ink bg-paper px-6 pt-4">
                 <ProductDrawing id={id} />
               </div>
               <div className="flex items-baseline justify-between gap-4">
@@ -191,7 +194,7 @@ function TextField({ name, label, type = 'text', error }: FieldProps) {
         autoComplete={name}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${name}-error` : undefined}
-        className="min-h-11 rounded-sm border-2 border-steel bg-white px-3 aria-invalid:border-stop"
+        className="min-h-11 w-full min-w-0 rounded-sm border-2 border-steel bg-white px-3 aria-invalid:border-stop"
       />
       {error && (
         <p id={`${name}-error`} className="text-sm text-stop">

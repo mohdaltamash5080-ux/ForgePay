@@ -13,6 +13,7 @@ import {
   checkWebhookUrl,
   createSender,
   createWebhooks,
+  FAILING_LIMIT_MS,
   isPublicAddress,
   MAX_ATTEMPTS,
   retryDelayMs,
@@ -382,6 +383,52 @@ describe('delivery', () => {
     expect(await webhooks().revealSecret(scope, id)).toBe(after);
     const stored = await db.webhookEndpoint.findUniqueOrThrow({ where: { id } });
     expect(stored.encryptedSecret).not.toContain(after);
+  });
+
+  it('switches off a webhook that has failed for days, and says why', async () => {
+    const { id } = await endpoint({ events: ['payment.succeeded'] });
+    /** One event whose attempts all fail, until ForgePay gives up. */
+    async function failOnce() {
+      const from = scheduled.length;
+      await pay();
+      await webhooks().dispatch();
+      outcomes = Array.from({ length: MAX_ATTEMPTS }, () => false);
+      for (let i = from; i < scheduled.length; i++) {
+        now = scheduled[i]!.at;
+        await webhooks().deliver(scheduled[i]!.id);
+      }
+      outcomes = [];
+    }
+    const state = () => webhooks().get(scope, id);
+
+    await failOnce();
+    expect(await state()).toMatchObject({ enabled: true, disabledReason: null });
+
+    // One success starts the count again.
+    now = new Date(now.getTime() + FAILING_LIMIT_MS);
+    await pay();
+    await webhooks().dispatch();
+    await webhooks().deliver(scheduled.at(-1)!.id);
+    await failOnce();
+    expect((await state()).enabled).toBe(true);
+
+    // After a quiet week, a first failure alone changes nothing.
+    now = new Date(now.getTime() + FAILING_LIMIT_MS);
+    await pay();
+    await webhooks().dispatch();
+    outcomes = [false];
+    await webhooks().deliver(scheduled.at(-1)!.id);
+    expect((await state()).enabled).toBe(true);
+
+    await failOnce();
+    expect(await state()).toMatchObject({ enabled: false, disabledReason: 'FAILING' });
+
+    const on = await webhooks().update(scope, id, { enabled: true });
+    expect(on).toMatchObject({ enabled: true, disabledReason: null });
+    await failOnce();
+    expect((await state()).enabled).toBe(true);
+    const off = await webhooks().update(scope, id, { enabled: false });
+    expect(off.disabledReason).toBe('MANUAL');
   });
 
   it('allows ten active webhooks, even when created at the same moment', async () => {

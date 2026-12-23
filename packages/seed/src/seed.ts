@@ -46,28 +46,57 @@ if (ADMIN_PASSWORD && ADMIN_PASSWORD === SEED_PASSWORD) {
 
 const db = createDatabase(DATABASE_URL);
 
-/** Creates the account, or gives it this password if it has another one. */
+/**
+ * Creates the account, or gives it this password if the setting has changed. A
+ * password that someone chose in the app stays: this script runs at every start.
+ */
 async function seedUser(
   email: string,
   name: string,
   password: string,
   platformRole: 'USER' | 'ADMIN' = 'USER',
 ) {
+  // Visitors may share the demo accounts, so nobody can change how to log in to them.
+  const shared = platformRole === 'USER';
+  await db.user.updateMany({ where: { email }, data: { shared } });
   const existing = await db.user.findUnique({ where: { email } });
-  if (existing && (await verifyPassword(existing.passwordHash, password))) return existing;
+  const lastSetting = existing?.settingPasswordHash;
+  if (existing && lastSetting && (await verifyPassword(lastSetting, password))) return existing;
   const passwordHash = await hashPassword(password);
   if (!existing) {
-    const emailVerifiedAt = new Date();
     return db.user.create({
-      data: { id: newId('user'), email, name, platformRole, passwordHash, emailVerifiedAt },
+      data: {
+        id: newId('user'),
+        email,
+        name,
+        platformRole,
+        shared,
+        passwordHash,
+        settingPasswordHash: passwordHash,
+        emailVerifiedAt: new Date(),
+      },
     });
   }
-  // Whoever logged in with the old password is logged out.
+  if (await verifyPassword(existing.passwordHash, password)) {
+    const data = { settingPasswordHash: passwordHash };
+    return db.user.update({ where: { id: existing.id }, data });
+  }
+  // The setting changed, for example because the administrator lost their phone.
+  // Whoever logged in with the old password is logged out, and two-step login is off.
   await db.session.updateMany({
     where: { userId: existing.id, revokedAt: null },
     data: { revokedAt: new Date() },
   });
-  return db.user.update({ where: { id: existing.id }, data: { passwordHash } });
+  return db.user.update({
+    where: { id: existing.id },
+    data: {
+      passwordHash,
+      settingPasswordHash: passwordHash,
+      totpEnabledAt: null,
+      encryptedTotpSecret: null,
+      recoveryCodeHashes: [],
+    },
+  });
 }
 
 async function seedMerchant(

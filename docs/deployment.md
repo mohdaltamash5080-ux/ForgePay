@@ -23,6 +23,7 @@ This is a sandbox demo. It must not be presented as a service that takes real pa
 | `ADMIN_PASSWORD`  | Render | Generated. The administrator's own password. Never share it                                    |
 | `PROXY_SECRET`    | Both   | Optional. See [below](#visitor-addresses-and-rate-limits)                                      |
 | `ALLOW_DEMO_DATA` | Render | `true` only on a demo                                                                          |
+| `DEMO_LOGIN`      | Render | `false`. Set to `true` to let anyone open the demo account. See [below](#one-click-demo)       |
 | `RUN_WORKER`      | Render | `true` when there is no separate worker                                                        |
 | `SMTP_URL`        | Render | Optional. Opens sign-up once an email service exists                                           |
 
@@ -47,6 +48,20 @@ Without a further step, someone who calls the Render address directly can invent
 3. Add the same value as `PROXY_SECRET` to the Vercel project, for Production, and deploy the website again. It is read when the site is built.
 
 Keep this order. Between the two steps the limits treat all visitors of the website as one person, which is harmless for a few minutes. The other way round, every call from the website would answer "not found". To undo it, remove it from Vercel first.
+
+## One-click demo
+
+With `DEMO_LOGIN` set to `true`, the website shows an **Explore the demo shop** button. It opens Chai Kart as its owner, without a password. Think about this before switching it on:
+
+- Every visitor works in the same shop. What one person writes, such as a payment link's title, the next one sees.
+- Visitors can add webhooks, so they can make ForgePay send small messages to public addresses. Limits keep this low: ten webhooks, and 60 manual sends a minute.
+- Nobody can change the account's password or lock others out, and the administrator can suspend the shop.
+
+It is changed in `render.yaml`, because Render sets it from that file.
+
+## If the administrator is locked out
+
+Change `ADMIN_PASSWORD` on Render. At the next start the administrator gets that password, two-step login is switched off, and old logins end. A password chosen on the account page otherwise stays, whatever the setting says.
 
 ## Webhooks on the free plan
 

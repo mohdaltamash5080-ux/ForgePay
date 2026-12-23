@@ -1,4 +1,9 @@
-import type { LoginInput, RegisterInput, ResetPasswordInput } from '@forgepay/contracts';
+import type {
+  ChangePasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+} from '@forgepay/contracts';
 import {
   hashPassword,
   newId,
@@ -18,8 +23,10 @@ import {
   accountExistsEmail,
   passwordChangedEmail,
   passwordResetEmail,
+  securityChangedEmail,
   verificationEmail,
 } from './emails.ts';
+import { createTwoFactor } from './two-factor.ts';
 
 const TOKEN_LIFETIME: Record<TokenPurpose, number> = {
   VERIFY_EMAIL: 24 * 3_600_000,
@@ -28,8 +35,12 @@ const TOKEN_LIFETIME: Record<TokenPurpose, number> = {
 
 type Tx = Prisma.TransactionClient;
 
-export function createAuthService(deps: Deps) {
+/** The account that opens with one click where DEMO_LOGIN is on. */
+const DEMO_EMAIL = 'owner@chaikart.test';
+
+export function createAuthService(deps: Deps, limitCodes: (userId: string) => Promise<void>) {
   const { db, config, producer, logger } = deps;
+  const twoFactor = createTwoFactor(deps);
 
   // Used when the account does not exist, so that a login attempt takes the
   // same time either way and cannot be used to discover accounts.
@@ -81,7 +92,40 @@ export function createAuthService(deps: Deps) {
     return used.userId;
   }
 
+  /** Tells the owner, where there is an email service, about a change to their login. */
+  function warnOwner(user: User, change: string) {
+    if (config.SMTP_URL) sendEmail(securityChangedEmail(user.email, config.WEB_ORIGIN, change));
+  }
+
+  async function startSession(req: Request, userId: string, action: string): Promise<string> {
+    const token = createToken();
+    const now = new Date();
+    await db.$transaction(async (tx) => {
+      const session = await tx.session.create({
+        data: {
+          id: newId('session'),
+          userId,
+          tokenHash: hashToken(token),
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent')?.slice(0, 300),
+          createdAt: now,
+          expiresAt: sessionExpiry(now, now),
+        },
+      });
+      await writeAudit(tx, req, {
+        action,
+        actorId: userId,
+        targetType: 'session',
+        targetId: session.id,
+      });
+    });
+    return token;
+  }
+
   return {
+    twoFactor,
+    warnOwner,
+
     async register(req: Request, input: RegisterInput): Promise<void> {
       const passwordHash = await hashPassword(input.password);
       const userId = newId('user');
@@ -141,28 +185,66 @@ export function createAuthService(deps: Deps) {
         throw new ApiError('EMAIL_NOT_VERIFIED', 'Please verify your email address first.');
       }
 
-      const token = createToken();
-      const now = new Date();
-      await db.$transaction(async (tx) => {
-        const session = await tx.session.create({
-          data: {
-            id: newId('session'),
-            userId: user.id,
-            tokenHash: hashToken(token),
-            ipAddress: req.ip,
-            userAgent: req.get('user-agent')?.slice(0, 300),
-            createdAt: now,
-            expiresAt: sessionExpiry(now, now),
-          },
+      // Only after the right password, so that a stranger learns nothing from this.
+      if (user.totpEnabledAt) {
+        if (!input.code) {
+          throw new ApiError(
+            'TWO_FACTOR_REQUIRED',
+            'Enter the code from your authenticator app, or a recovery code.',
+          );
+        }
+        await limitCodes(user.id);
+        await twoFactor.check(user, input.code).catch(async (error: unknown) => {
+          await writeAudit(db, req, { action: 'auth.login_failed', actorId: user.id });
+          throw error;
         });
-        await writeAudit(tx, req, {
-          action: 'auth.login_succeeded',
-          actorId: user.id,
-          targetType: 'session',
-          targetId: session.id,
-        });
-      });
+      }
+      const token = await startSession(req, user.id, 'auth.login_succeeded');
       return { user, token };
+    },
+
+    /** A shared account without administrator rights, and only while the setting is on. */
+    async startDemo(req: Request): Promise<string> {
+      const where = { email: DEMO_EMAIL, shared: true, platformRole: 'USER' as const };
+      const user = config.DEMO_LOGIN ? await db.user.findFirst({ where }) : null;
+      if (!user) throw new ApiError('NOT_FOUND', 'The demo is not open here.');
+      return startSession(req, user.id, 'auth.demo_started');
+    },
+
+    /** For changes to how someone logs in, where being logged in is not proof enough. */
+    async confirmPassword(user: User, password: string): Promise<void> {
+      if (!(await verifyPassword(user.passwordHash, password))) {
+        const message = 'The password is not correct.';
+        throw new ApiError('VALIDATION_FAILED', message, { fields: { password: message } });
+      }
+    },
+
+    async changePassword(
+      req: Request,
+      user: User,
+      sessionId: string,
+      input: ChangePasswordInput,
+    ): Promise<void> {
+      if (!(await verifyPassword(user.passwordHash, input.currentPassword))) {
+        const message = 'The current password is not correct.';
+        throw new ApiError('VALIDATION_FAILED', message, { fields: { currentPassword: message } });
+      }
+      const passwordHash = await hashPassword(input.newPassword);
+      await db.$transaction(async (tx) => {
+        const now = new Date();
+        await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+        await tx.session.updateMany({
+          where: { userId: user.id, revokedAt: null, id: { not: sessionId } },
+          data: { revokedAt: now },
+        });
+        // An older reset link must not be able to undo this.
+        await tx.verificationToken.updateMany({
+          where: { userId: user.id, purpose: 'RESET_PASSWORD', usedAt: null },
+          data: { usedAt: now },
+        });
+        await writeAudit(tx, req, { action: 'auth.password_changed', actorId: user.id });
+      });
+      warnOwner(user, 'Your password was changed, and your other devices were logged out.');
     },
 
     async forgotPassword(req: Request, email: string): Promise<void> {

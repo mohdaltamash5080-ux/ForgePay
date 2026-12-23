@@ -145,7 +145,8 @@ export default function GuidePage() {
           </li>
           <li>
             After any other answer we try again, up to 8 times over about 15 hours, waiting longer
-            each time. Then we give up, and you can send it again from the dashboard.
+            each time. Then we give up, and you can send it again from the dashboard. If nothing
+            arrives for 5 days, we switch the webhook off.
           </li>
           <li>
             The same event can arrive twice, and events can arrive in a different order. Use the

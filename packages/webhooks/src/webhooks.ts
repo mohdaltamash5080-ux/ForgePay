@@ -10,6 +10,7 @@ import type {
 import {
   newId,
   newWebhookSecret,
+  type Prisma,
   type WebhookDelivery,
   type WebhookEndpoint,
   type WebhookEvent,
@@ -32,6 +33,8 @@ export const MAX_ENDPOINTS = 10;
 /** A worker that has been "sending" for longer than this must have stopped. */
 const CLAIM_MS = 60_000;
 const BATCH = 100;
+/** Longer than a weekend, so that a server that broke on Friday can be fixed on Monday. */
+export const FAILING_LIMIT_MS = 5 * 86_400_000;
 
 /** 10 s, 40 s, 2.7 min, 11 min, 43 min, 2.8 h, 11 h: about 15 hours in total. */
 export function retryDelayMs(attemptNumber: number, random = Math.random()): number {
@@ -57,6 +60,7 @@ const presentEndpoint = (endpoint: WebhookEndpoint): WebhookBody => ({
   url: endpoint.url,
   events: endpoint.events,
   enabled: endpoint.disabledAt === null,
+  disabledReason: !endpoint.disabledAt ? null : endpoint.disabledByFailures ? 'FAILING' : 'MANUAL',
   createdAt: endpoint.createdAt.toISOString(),
 });
 
@@ -145,7 +149,7 @@ export function createWebhooks({ engine, box, send, allowPrivate, schedule }: Op
         data: {
           ...(url !== undefined && { url }),
           ...(input.events && { events: [...new Set(input.events)] }),
-          ...(switchOn && { disabledAt: null }),
+          ...(switchOn && { disabledAt: null, disabledByFailures: false, failingSince: null }),
           ...(input.enabled === false && { disabledAt: endpoint.disabledAt ?? clock() }),
         },
       });
@@ -235,6 +239,34 @@ export function createWebhooks({ engine, box, send, allowPrivate, schedule }: Op
     }
   }
 
+  /**
+   * Switches a webhook off when nothing has arrived for days. One success starts
+   * afresh, and one bad moment after a quiet week is not enough: ForgePay must
+   * also have given up on an event.
+   */
+  async function noteHealth(
+    tx: Prisma.TransactionClient,
+    id: string,
+    result: 'SUCCEEDED' | 'FAILED' | 'DEAD',
+    now: Date,
+  ): Promise<void> {
+    if (result === 'SUCCEEDED') {
+      const where = { id, failingSince: { not: null } };
+      await tx.webhookEndpoint.updateMany({ where, data: { failingSince: null } });
+      return;
+    }
+    await tx.webhookEndpoint.updateMany({
+      where: { id, failingSince: null },
+      data: { failingSince: now },
+    });
+    if (result !== 'DEAD') return;
+    const longAgo = new Date(now.getTime() - FAILING_LIMIT_MS);
+    await tx.webhookEndpoint.updateMany({
+      where: { id, disabledAt: null, failingSince: { lte: longAgo } },
+      data: { disabledAt: now, disabledByFailures: true },
+    });
+  }
+
   /** Makes one attempt. Safe to call twice: only one caller gets to send it. */
   async function deliver(deliveryId: string): Promise<void> {
     const startedAt = clock();
@@ -299,6 +331,9 @@ export function createWebhooks({ engine, box, send, allowPrivate, schedule }: Op
         },
       });
       if (count > 0 && next) await tx.webhookDelivery.createMany({ data: next });
+      if (count > 0 && !isOff) {
+        await noteHealth(tx, endpoint.id, ok ? 'SUCCEEDED' : retry ? 'FAILED' : 'DEAD', finishedAt);
+      }
       return count > 0;
     });
     if (saved && next) await schedule(next.id, next.scheduledFor);

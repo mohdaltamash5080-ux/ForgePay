@@ -52,7 +52,7 @@ export default function WebhookPage() {
 
 function Heading({ webhook }: { webhook: WebhookBody }) {
   const { merchant } = useMerchant();
-  const { id, url, events, enabled } = webhook;
+  const { id, url, events, enabled, disabledReason } = webhook;
   const [dialog, setDialog] = useState<'edit' | 'secret' | 'off' | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
   const close = (open: boolean) => !open && setDialog(null);
@@ -84,6 +84,13 @@ function Heading({ webhook }: { webhook: WebhookBody }) {
           <span className="text-muted">Sends {events.join(', ')}</span>
         </p>
       </div>
+      {disabledReason === 'FAILING' && (
+        <p className="max-w-prose rounded-md bg-warning-tint px-3 py-2.5 text-sm">
+          <strong className="font-semibold">ForgePay switched this webhook off.</strong> Nothing
+          arrived for at least 5 days. Check your server, then switch it on again. Events from the
+          time it was off are not sent.
+        </p>
+      )}
       {merchant.role === 'OWNER' && (
         <div className="flex flex-wrap gap-2">
           <Button size="small" disabled={!enabled || test.isPending} onClick={() => test.mutate()}>

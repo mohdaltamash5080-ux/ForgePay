@@ -10,6 +10,7 @@ import { ThemeSwitch } from '@/components/theme-switch';
 import { Button, Notice, Skeleton } from '@/components/ui';
 import { formatDateTime } from '@/lib/format';
 import { api, RequestError } from '@/lib/api';
+import { LoginSecurity } from './login-security';
 
 type Data = { me: CurrentUser; sessions: SessionSummary[] };
 
@@ -60,6 +61,8 @@ export function Account() {
   useEffect(() => {
     loadAccount().then(setData).catch(handleError);
   }, [handleError]);
+
+  const reload = () => loadAccount().then(setData).catch(handleError);
 
   async function change(path: string, method: 'POST' | 'DELETE') {
     if (!data) return;
@@ -142,6 +145,8 @@ export function Account() {
                 </ul>
               )}
             </section>
+
+            <LoginSecurity me={data.me} onChange={reload} />
 
             <section className="grid gap-3">
               <div className="flex flex-wrap items-center justify-between gap-3">

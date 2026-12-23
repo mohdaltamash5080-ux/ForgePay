@@ -40,6 +40,9 @@ services:
         generateValue: true
       - key: ALLOW_DEMO_DATA
         value: 'true'
+      # Set to true to let anyone open the demo account with one click.
+      - key: DEMO_LOGIN
+        value: 'false'
       # Free plans have no background workers, so the API runs the jobs itself.
       - key: RUN_WORKER
         value: 'true'

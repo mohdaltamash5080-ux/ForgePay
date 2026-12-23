@@ -16,12 +16,17 @@ Last updated: 23 December 2026
 
 ## Phase 8: what changed
 
-- **Security review:** seven weaknesses found and fixed. [docs/security.md](docs/security.md#what-the-review-found) lists them, together with what is still not protected. It was the author's own review, not an independent one.
+- **Security review:** eight weaknesses found and fixed. [docs/security.md](docs/security.md#what-the-review-found) lists them, together with what is still not protected. It was the author's own review, not an independent one.
 - **The administrator has a separate password,** and must have logged in within the last 12 hours to use the admin pages.
 - **Content security policy** on the website and the demo store. Tests try to run foreign scripts and confirm that they are blocked.
 - **Strange input is refused politely.** Zero bytes, broken text and impossible dates used to cause server errors.
 - **Webhook history is deleted after 90 days.**
 - **Direct callers can no longer invent an address** to avoid the rate limits, once `PROXY_SECRET` is set.
+- **Two-step login** with an authenticator app and recovery codes, and changing a password while logged in.
+- **One-click demo** that opens the shared demo shop. It is switched off on the live site until its owner decides otherwise.
+- **Shared accounts are protected,** so that one visitor cannot lock out or watch the others.
+- **Failing webhooks switch themselves off** after 5 days without a success, and the dashboard says why.
+- **Closed sign-up says so at once,** instead of after filling in the form.
 - **Documents:** architecture, payments, database, security and a roadmap, with diagrams.
 - **Main journeys are set up for Firefox and WebKit** on GitHub, next to Chrome.
 
@@ -32,12 +37,12 @@ Last updated: 23 December 2026
 | Payment rule tests             | 7 passed                 |
 | Database tests                 | 15 passed                |
 | Payment engine tests           | 40 passed                |
-| Webhook tests                  | 52 passed                |
+| Webhook tests                  | 53 passed                |
 | SDK tests                      | 14 passed                |
 | Demo store tests               | 8 passed                 |
-| API tests                      | 94 passed                |
+| API tests                      | 112 passed               |
 | Background job tests           | 5 passed                 |
-| Browser journeys (Chrome)      | 20 passed                |
+| Browser journeys (Chrome)      | 23 passed                |
 | Lint, formatting, type check   | Clean                    |
 | Production build               | Succeeds                 |
 | Dependency audit (every level) | No known vulnerabilities |
@@ -55,6 +60,8 @@ GitHub Actions runs all of these on every push, with the services from `docker-c
 - **Pages are made for each visit, not in advance,** because the security policy needs a new number every time. That costs a little speed, so the site runs in Singapore, next to the API.
 - **The website proves itself to the API through the address it calls.** The rules in `next.config.ts` can change the address of a passed-on call, but not its headers. The API removes it before anything is logged.
 - **Without `ADMIN_PASSWORD`, the administrator gets a random password that nobody knows.** A forgotten setting then locks people out instead of letting them in.
+- **A password chosen in the app survives a restart.** The hosted demo prepares its accounts at every start, so it remembers which setting it last applied and acts only when that changes.
+- **A webhook is switched off only after ForgePay has also given up on an event.** One bad moment after a quiet week is not enough.
 - **GitHub Actions are fixed to exact versions,** so that a changed action cannot run in this project unnoticed.
 
 - **A dispute holds its amount,** so the same money can never be refunded and disputed. Refunds and the dispute lock the payment, and a database rule backs this up.
@@ -105,11 +112,11 @@ GitHub Actions runs all of these on every push, with the services from `docker-c
 - Only owners can change API keys and webhooks. Members can create payment links.
 - Disputes do not send webhooks, and businesses cannot send evidence.
 - A payment can be disputed once.
-- There is no second login step (2FA), and no way to change a password while logged in.
+- Two-step login is optional, for administrators too.
 - Administrators are made by the seed script or in the database, not in the browser.
 - The demo store runs only on your own computer so far. `docs/deployment.md` lists what hosting it needs.
 - The demo store has no limit on how many orders one visitor can start.
-- A webhook that keeps failing is not switched off by itself.
+- Nobody gets an email when ForgePay switches off a failing webhook. The dashboard shows it.
 - Payment links have one fixed price. Customers cannot choose a quantity.
 - While the free demo sleeps, webhooks wait until it wakes up.
 - Only currencies with two decimal places are supported: INR, USD, EUR and GBP.
@@ -145,4 +152,9 @@ Changed:
 - `.env.example`, `scripts/create-env.mjs`, `render.yaml`, `turbo.json`, `tsconfig.base.json`, `package.json`, `playwright.config.ts`, `.github/workflows/ci.yml`
 - The tests, `README.md` and `docs/deployment.md`
 
-The database tables did not change.
+Added afterwards, for account security and failing webhooks:
+
+- `packages/db/prisma/migrations/20261223010000_account_security`: new columns on users and webhooks
+- `apps/api/src/lib/totp.ts`, `apps/api/src/modules/auth/two-factor.ts`, `apps/api/test/account.test.ts`
+- `apps/web/src/app/account/login-security.tsx`, `components/demo-button.tsx`, `lib/use-login-options.ts`
+- Changed: the auth routes and service, `packages/webhooks`, `packages/contracts`, `packages/seed`, `packages/sdk/src/types.ts`, and the login, sign-up, home and webhook pages

@@ -48,8 +48,15 @@ export async function checkPage(page: Page) {
     .analyze();
   const problems = violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`);
   expect(problems, `Accessibility on ${page.url()}`).toEqual([]);
-  const tooWide = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth,
-  );
-  expect(tooWide, `Sideways scrolling on ${page.url()}`).toBe(false);
+  // Names what sticks out, so that a failure on GitHub can be understood from here.
+  const tooWide = await page.evaluate(() => {
+    const { scrollWidth } = document.documentElement;
+    if (scrollWidth <= window.innerWidth) return [];
+    const wide = [...document.querySelectorAll('body *')]
+      .map((element) => ({ element, right: element.getBoundingClientRect().right }))
+      .filter(({ right }) => right > window.innerWidth + 1)
+      .map(({ element, right }) => `${element.tagName}.${element.className} to ${right}px`);
+    return [`the page is ${scrollWidth}px wide`, ...wide.slice(0, 12)];
+  });
+  expect(tooWide, `Sideways scrolling on ${page.url()}`).toEqual([]);
 }

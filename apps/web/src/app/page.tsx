@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { DemoButton } from '@/components/demo-button';
 import { CodeBlock } from '@/components/code-block';
 import { Logo } from '@/components/logo';
 import { ThemeSwitch } from '@/components/theme-switch';
@@ -83,6 +84,7 @@ export default function HomePage() {
               ForgePay is a payment gateway that runs on pretend money. Build your checkout, break
               it on purpose, and follow every step it takes.
             </p>
+            <DemoButton className="justify-self-start" />
           </div>
           <TestBench />
         </section>

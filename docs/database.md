@@ -19,6 +19,8 @@ erDiagram
     String id PK
     String email UK
     PlatformRole platformRole
+    Boolean shared
+    DateTime totpEnabledAt
   }
   sessions {
     String id PK
@@ -192,6 +194,7 @@ erDiagram
     String id PK
     String url
     String encryptedSecret
+    DateTime failingSince
   }
   webhook_events {
     String id PK

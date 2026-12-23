@@ -2,17 +2,29 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { DemoButton } from '@/components/demo-button';
 import { Button, Field, Notice, TextLink } from '@/components/ui';
 import { api, RequestError } from '@/lib/api';
+import { useLoginOptions } from '@/lib/use-login-options';
 import { useSubmit } from '@/lib/use-submit';
 
 export function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState('');
+  const options = useLoginOptions();
+  const [askCode, setAskCode] = useState(false);
   const [resent, setResent] = useState<{ ok: boolean; message: string } | null>(null);
   const { onSubmit, pending, error, fields } = useSubmit(async (values) => {
     setResent(null);
-    await api('/auth/login', { method: 'POST', body: values });
+    try {
+      await api('/auth/login', { method: 'POST', body: values });
+    } catch (cause) {
+      if (cause instanceof RequestError && cause.code === 'TWO_FACTOR_REQUIRED') {
+        setAskCode(true);
+        return;
+      }
+      throw cause;
+    }
     router.replace('/dashboard');
   });
 
@@ -56,13 +68,32 @@ export function LoginForm() {
           autoComplete="current-password"
           error={fields.password}
         />
+        {askCode && (
+          <Field
+            name="code"
+            label="Code from your authenticator app"
+            hint="Lost your phone? Type one of your recovery codes."
+            autoComplete="one-time-code"
+            autoFocus
+            error={fields.code}
+          />
+        )}
         <Button type="submit" disabled={pending}>
           {pending ? 'Logging in…' : 'Log in'}
         </Button>
       </form>
+      <DemoButton variant="secondary" />
       <p className="flex flex-wrap justify-between gap-3 text-sm">
-        <TextLink href="/forgot-password">Forgot your password?</TextLink>
-        <TextLink href="/register">Create an account</TextLink>
+        {options?.signUp === false ? (
+          <span className="text-muted">
+            New accounts are closed on this demo, because it cannot send email.
+          </span>
+        ) : (
+          <>
+            <TextLink href="/forgot-password">Forgot your password?</TextLink>
+            <TextLink href="/register">Create an account</TextLink>
+          </>
+        )}
       </p>
     </>
   );

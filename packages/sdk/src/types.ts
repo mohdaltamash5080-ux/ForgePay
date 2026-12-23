@@ -143,6 +143,8 @@ export type Webhook = {
   url: string;
   events: string[];
   enabled: boolean;
+  /** Why it is off. FAILING means that nothing arrived for 5 days. */
+  disabledReason: 'MANUAL' | 'FAILING' | null;
   createdAt: string;
 };
 /** The secret is given only when the webhook is made. Keep it on your server. */

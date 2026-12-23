@@ -12,6 +12,8 @@ export * from './payments.ts';
 export const ERROR_CODES = [
   'VALIDATION_FAILED',
   'INVALID_CREDENTIALS',
+  'TWO_FACTOR_REQUIRED',
+  'INVALID_TWO_FACTOR_CODE',
   'EMAIL_NOT_VERIFIED',
   'INVALID_TOKEN',
   'UNAUTHENTICATED',
@@ -70,6 +72,9 @@ const newPassword = z
   .min(12, 'Use at least 12 characters')
   .max(128, 'Use at most 128 characters');
 
+const currentPassword = z.string().min(1, 'Enter your password').max(128);
+const twoFactorCode = z.string().trim().min(6, 'Enter the code').max(40, 'This code is too long');
+
 const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'This link is incomplete');
 
 export const registerInput = z.object({
@@ -81,8 +86,15 @@ export const registerInput = z.object({
 
 export const loginInput = z.object({
   email,
-  password: z.string().min(1, 'Enter your password').max(128),
+  password: currentPassword,
+  /** From the authenticator app, or a recovery code. Only for accounts that use one. */
+  code: twoFactorCode.optional(),
 });
+
+export const changePasswordInput = z.object({ currentPassword, newPassword });
+export const confirmPasswordInput = z.object({ password: currentPassword });
+export const twoFactorCodeInput = z.object({ code: twoFactorCode });
+export const twoFactorOffInput = z.object({ password: currentPassword, code: twoFactorCode });
 
 export const emailInput = z.object({ email });
 export const verifyEmailInput = z.object({ token });
@@ -90,6 +102,7 @@ export const resetPasswordInput = z.object({ token, password: newPassword });
 
 export type RegisterInput = z.infer<typeof registerInput>;
 export type LoginInput = z.infer<typeof loginInput>;
+export type ChangePasswordInput = z.infer<typeof changePasswordInput>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordInput>;
 
 // --------------------------------------------------------------- Merchants
@@ -109,11 +122,26 @@ export type MerchantSettings = MerchantSummary & {
 };
 
 export type CurrentUser = {
-  user: { id: string; name: string; email: string; platformRole: 'USER' | 'ADMIN' };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    platformRole: 'USER' | 'ADMIN';
+    /** A demo account that many visitors use, so its login cannot be changed. */
+    shared: boolean;
+    twoFactorEnabled: boolean;
+  };
   merchants: MerchantSummary[];
   /** Send this back in the X-CSRF-Token header on every change. */
   csrfToken: string;
 };
+
+/** What visitors can do before they log in. */
+export type LoginOptions = { signUp: boolean; demo: boolean };
+
+/** The secret as text, and as an address that authenticator apps read from a QR code. */
+export type TwoFactorSetup = { secret: string; uri: string };
+export type RecoveryCodes = { recoveryCodes: string[] };
 
 export type SessionSummary = {
   id: string;

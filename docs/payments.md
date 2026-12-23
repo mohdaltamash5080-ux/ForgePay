@@ -86,6 +86,6 @@ The database refuses entries that do not balance, and refuses to change or delet
 
 ## Webhooks
 
-An event is saved in the same transaction as the change it describes, so neither can exist without the other. A worker then sends it. After a failure it waits 10 seconds, then four times longer each time, for up to 8 attempts over about 15 hours.
+An event is saved in the same transaction as the change it describes, so neither can exist without the other. A worker then sends it. After a failure it waits 10 seconds, then four times longer each time, for up to 8 attempts over about 15 hours. If nothing at all arrives for 5 days, ForgePay switches the webhook off and says so on the dashboard.
 
 An event can arrive twice, for example if a shop's answer is lost on the way back. Shops skip repeats by the event's ID.

@@ -29,6 +29,8 @@ const schema = z
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
     /** Lets webhooks reach this computer. Refused in production. */
     WEBHOOKS_ALLOW_PRIVATE: z.stringbool().default(false),
+    /** Shows a button that logs visitors in to the shared demo account, without a password. */
+    DEMO_LOGIN: z.stringbool().default(false),
     LOG_LEVEL: z.string().default('info'),
   })
   .refine((config) => config.NODE_ENV !== 'production' || !config.WEBHOOKS_ALLOW_PRIVATE, {

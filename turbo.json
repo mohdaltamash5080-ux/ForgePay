@@ -5,6 +5,7 @@
     "API_ORIGIN",
     "APP_SECRET",
     "DATABASE_URL",
+    "DEMO_LOGIN",
     "DEMO_SECRET_KEY",
     "ADMIN_PASSWORD",
     "PRISMA_*",

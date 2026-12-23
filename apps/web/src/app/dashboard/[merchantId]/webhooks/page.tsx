@@ -44,7 +44,7 @@ export default function WebhooksPage() {
       >
         {(items) => (
           <ul className="divide-y divide-line">
-            {items.map(({ id, url, events, enabled }) => (
+            {items.map(({ id, url, events, enabled, disabledReason }) => (
               <li
                 key={id}
                 className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4 hover:bg-line/30"
@@ -57,6 +57,9 @@ export default function WebhooksPage() {
                     {url}
                   </Link>
                   <p className="text-sm text-muted">{events.join(', ')}</p>
+                  {disabledReason === 'FAILING' && (
+                    <p className="text-sm">Switched off by ForgePay, because nothing arrived</p>
+                  )}
                 </div>
                 <StatusBadge status={enabled ? 'ACTIVE' : 'DISABLED'} />
               </li>

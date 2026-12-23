@@ -5,9 +5,9 @@ Nothing here is promised. It is the order in which the work would help most.
 **Accounts**
 
 1. An email service, which opens sign-up and password reset on the hosted demo
-2. A second login step (2FA), first for administrators
+2. Making two-step login compulsory for administrators
 3. Inviting colleagues, and more detailed roles, such as "may view but not refund"
-4. Changing a password while logged in
+4. A warning by email after a login from a new device
 
 **Payments**
 
@@ -21,7 +21,7 @@ Nothing here is promised. It is the order in which the work would help most.
 
 1. The SDK on npm, and one for Python
 2. A command that sends webhooks to a developer's own computer
-3. Webhooks that switch off after days of failure, with a warning
+3. An email when ForgePay switches a failing webhook off
 
 **Running it**
 

@@ -57,6 +57,15 @@ model User {
   passwordHash    String
   platformRole    PlatformRole @default(USER)
   emailVerifiedAt DateTime?
+  // The password from the server's settings that was last given to this account.
+  settingPasswordHash String?
+  shared          Boolean      @default(false) // a demo account whose password many people know
+
+  encryptedTotpSecret String? // saved during setup, in use only once totpEnabledAt is set
+  totpEnabledAt       DateTime?
+  totpLastStep        Int       @default(0) // so that a code cannot be used twice
+  recoveryCodeHashes  String[]  @default([])
+
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
@@ -653,6 +662,9 @@ model WebhookEndpoint {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   disabledAt      DateTime?
+
+  failingSince       DateTime? // the first failure since the last success
+  disabledByFailures Boolean   @default(false)
 
   merchant   Merchant          @relation(fields: [merchantId], references: [id], onDelete: Restrict)
   deliveries WebhookDelivery[]

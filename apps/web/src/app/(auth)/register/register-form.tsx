@@ -1,11 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import { DemoButton } from '@/components/demo-button';
 import { Button, Field, Notice, TextLink } from '@/components/ui';
 import { api } from '@/lib/api';
+import { useLoginOptions } from '@/lib/use-login-options';
 import { useSubmit } from '@/lib/use-submit';
 
 export function RegisterForm() {
+  const options = useLoginOptions();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const { onSubmit, pending, error, fields } = useSubmit(async (values) => {
     await api('/auth/register', { method: 'POST', body: values });
@@ -20,6 +23,22 @@ export function RegisterForm() {
           We sent an email to <strong className="text-ink">{sentTo}</strong>. Open the link in it to
           verify your address, then log in.
         </p>
+        <p className="text-sm">
+          <TextLink href="/login">Go to log in</TextLink>
+        </p>
+      </>
+    );
+  }
+
+  if (options?.signUp === false) {
+    return (
+      <>
+        <h1 className="text-2xl font-bold tracking-tight">New accounts are closed here</h1>
+        <p className="text-muted">
+          ForgePay checks each email address, and this demo has no email service to do that with. To
+          make your own account, run ForgePay on your computer. The project’s README explains how.
+        </p>
+        <DemoButton />
         <p className="text-sm">
           <TextLink href="/login">Go to log in</TextLink>
         </p>

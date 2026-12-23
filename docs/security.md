@@ -8,7 +8,9 @@ ForgePay is a simulator. It has no PCI DSS certification, no RBI approval and no
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Someone guesses passwords                          | Argon2id hashes. Limits per visitor, per account, and per both. Login is refused if the limits cannot be counted                 |
 | Someone finds out who has an account               | The same answer, in the same time, whether or not an account exists                                                              |
+| A stolen password                                  | Two-step login with an authenticator app. Each code works once, and ten wrong tries in an hour are the limit                     |
 | A stolen database                                  | Passwords, sessions, API keys and email links are stored as hashes. Webhook secrets are encrypted                                |
+| A visitor takes over the shared demo account       | Its password and login settings cannot be changed, and visitors cannot see each other's sessions                                 |
 | A stolen login cookie                              | Scripts cannot read it, it is sent only over HTTPS, and people can end sessions. Admin pages need a login from the last 12 hours |
 | Another website acts for a logged-in person (CSRF) | A SameSite cookie, a check of where the request came from, and a token on every change                                           |
 | Text that turns into a script (XSS)                | React escapes text. A content security policy with a one-time number refuses scripts that are not ours                           |
@@ -36,11 +38,12 @@ These were found and fixed in Phase 8:
 5. **The website had no content security policy.**
 6. **Webhook history was kept for ever.** It is deleted after 90 days.
 7. **An administrator's login lasted up to 30 days.** It lasts 12 hours for the admin pages.
+8. **A dependency had a critical warning** (`proxy-addr`, GHSA-jqcg-44mw-7w3h), published during this phase. ForgePay does not use the affected part, and was updated the same day.
 
 ## What is not protected
 
-- There is no second login step (2FA).
-- People cannot change their password while logged in, only through an emailed link.
+- Two-step login is a choice. Nobody has to use it, not even an administrator.
+- Whoever loses both their phone and their recovery codes cannot get in alone. The administrator can, by changing `ADMIN_PASSWORD` on the server.
 - A login from a new device sends no warning.
 - Members of a business can issue refunds. There is no limit or second approval.
 - Webhook secrets and queued email are encrypted with `APP_SECRET`. Whoever has both that and the database can read them.
@@ -55,7 +58,7 @@ Live mode is off, and live keys are refused. Turning it on would need at least:
 - a contract with an authorised payment provider, using its own hosted page for card details
 - legal advice on payment regulation in each country, such as the RBI's rules in India
 - an independent penetration test and a PCI DSS assessment of the right scope
-- 2FA, approval for large refunds, and separate live credentials
+- two-step login for everyone with access to money, approval for large refunds, and separate live credentials
 - monitoring with someone on call, tested backups, and a plan for incidents
 
 ## Reporting a problem

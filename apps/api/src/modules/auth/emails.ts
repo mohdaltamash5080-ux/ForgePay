@@ -34,6 +34,14 @@ ${webOrigin}/reset-password#token=${token}
 If you did not ask for this, you can ignore this email. Your password has not changed.`,
 });
 
+export const securityChangedEmail = (to: string, webOrigin: string, change: string): Email => ({
+  to,
+  subject: 'Your ForgePay login was changed',
+  text: `${change}
+
+If this was not you, reset your password now: ${webOrigin}/forgot-password`,
+});
+
 export const passwordChangedEmail = (to: string, webOrigin: string): Email => ({
   to,
   subject: 'Your ForgePay password was changed',

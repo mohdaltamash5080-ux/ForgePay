@@ -76,7 +76,7 @@ export function OrderPage({ id }: { id: string }) {
         </p>
       )}
       <Line stop={status === 'WAITING' ? 1 : 3} />
-      <div className="mt-12 grid items-start gap-10 md:grid-cols-[1fr_1.2fr]">
+      <div className="mt-12 grid grid-cols-1 items-start gap-10 md:grid-cols-[1fr_1.2fr]">
         <section aria-label="What you bought" className="bg-paper">
           <ul className="grid gap-2 p-6">
             {lines.map(({ name, size, price, quantity }) => (

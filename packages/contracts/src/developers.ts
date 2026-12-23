@@ -89,6 +89,10 @@ export const webhookBody = z.strictObject({
   url: z.string(),
   events: z.array(z.string()),
   enabled: z.boolean(),
+  disabledReason: z
+    .enum(['MANUAL', 'FAILING'])
+    .nullable()
+    .describe('Why it is off. FAILING means that nothing arrived for 5 days.'),
   createdAt: z.iso.datetime(),
 });
 export type WebhookBody = z.infer<typeof webhookBody>;
